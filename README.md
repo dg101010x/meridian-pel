@@ -1,4 +1,4 @@
-# Price Elasticity Platform
+# Meridian
 
 A business-insights app for small sellers: upload sales and stock CSVs, get a measured price
 elasticity per product, a 30-day demand forecast, stock warnings, and a short plain-language summary.

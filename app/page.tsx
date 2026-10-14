@@ -60,7 +60,7 @@ function BrowserDashboard() {
             <span className="h-2.5 w-2.5 rounded-full bg-green-400/80" />
           </div>
           <div className="mx-auto hidden whitespace-nowrap rounded border border-stone-200 bg-white px-4 py-1 text-center font-mono text-[10px] text-stone-500 sm:block">
-            price-elasticity-predictor.vercel.app/dashboard
+            meridian/dashboard
           </div>
           <span className="rounded bg-stone-900 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
             Example data
@@ -543,8 +543,8 @@ export default function Home() {
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-10 px-6 md:grid-cols-4">
           <div className="col-span-2">
             <div className="mb-4 flex items-center gap-2 text-stone-900">
-              <span className="flex h-6 w-6 items-center justify-center rounded bg-stone-900 font-serif text-sm text-white">P</span>
-              <span className="text-lg font-bold tracking-tight">Price Elasticity</span>
+              <span className="flex h-6 w-6 items-center justify-center rounded bg-stone-900 font-serif text-sm text-white">M</span>
+              <span className="text-lg font-bold tracking-tight">Meridian</span>
             </div>
             <p className="max-w-sm text-stone-600">
               Guidance is labelled as guidance. Measured numbers come from your own data.
@@ -563,7 +563,7 @@ export default function Home() {
           </div>
         </div>
         <div className="mx-auto mt-14 max-w-7xl border-t border-stone-100 px-6 pt-8">
-          <p>&copy; 2026 Price Elasticity</p>
+          <p>&copy; 2026 Meridian</p>
         </div>
       </footer>
 

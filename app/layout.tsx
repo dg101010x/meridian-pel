@@ -21,9 +21,11 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Price Elasticity Platform",
+  title: "Meridian",
   description:
     "Describe your business for written guidance. Upload sales and stock files for measured price elasticity, forecasts and stock warnings.",
+  // Private for now: keep it out of search results.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

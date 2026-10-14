@@ -9,7 +9,7 @@ export function BrandMark({ className = 'h-9 w-9 text-lg' }: { className?: strin
       aria-hidden="true"
       className={`flex items-center justify-center rounded-full bg-stone-900 font-serif text-white ${className}`}
     >
-      P
+      M
     </span>
   )
 }
@@ -18,7 +18,7 @@ export function BrandLink() {
   return (
     <Link href="/" className={`flex min-h-11 items-center gap-2.5 rounded-lg ${focusRing}`}>
       <BrandMark />
-      <span className="font-semibold tracking-tight text-stone-900">Price Elasticity</span>
+      <span className="font-semibold tracking-tight text-stone-900">Meridian</span>
     </Link>
   )
 }
