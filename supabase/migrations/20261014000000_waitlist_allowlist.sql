@@ -51,3 +51,15 @@ grant execute on function public.join_waitlist() to authenticated, service_role;
 drop policy businesses_insert on public.businesses;
 create policy businesses_insert on public.businesses for insert to authenticated
   with check (owner_id = auth.uid() and public.is_allowed());
+
+-- Every read and write under a business goes through is_business_member, so tying it to the
+-- allowlist also locks the data of anyone who is later removed from the list.
+create or replace function public.is_business_member(b uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select public.is_allowed() and exists (
+    select 1 from public.business_members
+    where business_id = b and user_id = auth.uid()
+  );
+$$;
