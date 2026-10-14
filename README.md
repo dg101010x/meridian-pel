@@ -1,0 +1,40 @@
+# Meridian
+
+A business-insights app for small sellers: upload sales and stock CSVs, get a measured price
+elasticity per product, a 30-day demand forecast, stock warnings, and a short plain-language summary.
+
+The earlier FastAPI demo lives in `legacy/`.
+
+## How a number gets on screen
+
+1. **Upload** (`app/dashboard/workspace.tsx`): the CSV is parsed in the browser, columns are guessed and
+   confirmed by the owner, rows are validated (`lib/data/intake.ts`). Rejected rows are counted by reason.
+2. **Compute** (`app/api/uploads/route.ts`): rows are re-checked on the server, then
+   - `lib/stats/elasticity.ts`: per-product log-log slope with robust standard errors, plus a pooled within-product estimate clustered by product. Products whose price barely moved are reported as "not enough data", not given a number.
+   - `lib/stats/forecast.ts`: recent level plus a damped trend, with a range from past week-to-week misses.
+   - `lib/stats/inventory.ts`: days of cover from the last 28 days of sales, reorder points, overstock.
+3. **Summarise** (`lib/insights/data.ts`): a language model may only restate the computed facts. Every number
+   in its reply must appear in those facts or the reply is discarded for fixed wording. The profile-only
+   guidance (`lib/insights/initial.ts`) works the same way and is labelled "not measured".
+
+A new upload of a kind (sales or stock) replaces the previous one, so results never mix overlapping exports.
+
+## Run
+
+```
+cp .env.example .env.local   # fill in Supabase and (optionally) Hugging Face keys
+npm install
+npm run dev
+npm test
+```
+
+Apply `supabase/migrations/` to your project first. Tenant isolation is row-level security through
+`business_members`; computed results and AI insights are written by the server with the service role.
+
+## Limits
+
+- Elasticities describe how this business's sales moved when its prices moved. Promotions, holidays and
+  competitors are not separated out, and the dashboard says so.
+- Up to 25,000 product-days per upload (after merging repeat product-days).
+- The model is `meta-llama/Llama-3.1-8B-Instruct` through the Hugging Face router (`lib/ai/huggingface.ts`).
+  `test_hf_models.py` is the older three-model comparison against the retired inference endpoint.
