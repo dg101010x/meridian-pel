@@ -138,3 +138,15 @@ describe('analyseInventory', () => {
     expect(analyseInventory([row('Ghost', 10)], sales).items[0].flag).toBe('unknown')
   })
 })
+
+describe('review regressions', () => {
+  it('measures products priced in fractions of a cent', () => {
+    const rows = Array.from({ length: 80 }, (_, i) => {
+      const price = 0.05 * (1 + 0.3 * Math.sin(i * 0.9))
+      return { product: 'OJ per oz', observed_on: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), price, units: 1000 * (price / 0.05) ** -1.5 }
+    })
+    const p = estimateElasticities(rows).products[0]
+    expect(p.status).toBe('estimated')
+    expect(p.elasticity).toBeCloseTo(-1.5, 1)
+  })
+})
