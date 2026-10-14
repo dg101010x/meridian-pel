@@ -27,3 +27,7 @@ data/raw/
 data/processed/*.parquet
 data/processed/rejected.jsonl
 data/collection.log
+
+*.tsbuildinfo
+.next/
+node_modules/

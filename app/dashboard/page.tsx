@@ -3,11 +3,12 @@
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { BrandLink, focusRing } from '@/app/_ui/brand'
-import { Icon, type IconName } from '@/app/_ui/icons'
+import { Icon } from '@/app/_ui/icons'
 import { modelLabel } from '@/lib/ai/labels'
 import { locationLabel, type Business, type Insight } from '@/lib/business'
 import { SCOPE_LABEL, choiceLabel, industryLabel, type ChoiceField } from '@/lib/industries'
 import { supabase } from '@/lib/supabase'
+import { Workspace } from './workspace'
 
 type PageState =
   | { status: 'loading' }
@@ -145,28 +146,7 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <InitialGuidance business={business} />
-          </div>
-          <aside aria-labelledby="add-data-heading" className="space-y-4">
-            <h2 id="add-data-heading" className="font-serif text-3xl">
-              Add your data
-            </h2>
-            <UploadCard
-              icon="curve"
-              title="Sales history"
-              body="A file with product, date, price and units sold. Each product then gets a measured price elasticity and a demand forecast."
-            />
-            <UploadCard
-              icon="box"
-              title="Stock levels"
-              body="Product, date and units on hand. This adds warnings for items about to run out or sitting too long."
-            />
-          </aside>
-        </div>
-
-        <MeasuredNumbers />
+        <Workspace business={business} guidance={<InitialGuidance business={business} />} />
       </main>
     </div>
   )
@@ -312,56 +292,6 @@ function InitialGuidance({ business }: { business: Business }) {
           </p>
         </>
       )}
-    </section>
-  )
-}
-
-function UploadCard({ icon, title, body }: { icon: IconName; title: string; body: string }) {
-  return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-6">
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
-          <Icon name={icon} className="h-5 w-5" />
-        </span>
-        <h3 className="text-lg font-bold">{title}</h3>
-      </div>
-      <p className="mt-3 text-sm leading-relaxed text-stone-600">{body}</p>
-      <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-dashed border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-600">
-        <Icon name="upload" className="h-3.5 w-3.5" />
-        Upload opens soon
-      </p>
-    </div>
-  )
-}
-
-function MeasuredNumbers() {
-  const tiles: { icon: IconName; title: string; needs: string }[] = [
-    { icon: 'curve', title: 'Price elasticity', needs: 'Needs sales history' },
-    { icon: 'trend', title: 'Demand forecast', needs: 'Needs sales history' },
-    { icon: 'box', title: 'Stock warnings', needs: 'Needs stock levels' },
-  ]
-  return (
-    <section aria-labelledby="measured-heading" className="mt-6 rounded-3xl border border-stone-200 bg-white p-6 sm:p-8">
-      <p className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-blue-800">
-        <Icon name="curve" className="h-3.5 w-3.5" />
-        Measured
-      </p>
-      <h2 id="measured-heading" className="mt-5 font-serif text-3xl sm:text-4xl">
-        Measured numbers
-      </h2>
-      <p className="mt-3 max-w-2xl leading-relaxed text-stone-600">
-        None yet. After your first sales upload, each product gets a price elasticity with the range it could fall in.
-        Nothing in this section is ever estimated from your profile.
-      </p>
-      <ul className="mt-6 grid gap-4 sm:grid-cols-3">
-        {tiles.map((tile) => (
-          <li key={tile.title} className="rounded-2xl border border-dashed border-stone-200 bg-stone-50 p-5">
-            <Icon name={tile.icon} className="h-5 w-5 text-stone-500" />
-            <p className="mt-3 font-semibold text-stone-800">{tile.title}</p>
-            <p className="mt-1 text-sm text-stone-600">{tile.needs}</p>
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }
