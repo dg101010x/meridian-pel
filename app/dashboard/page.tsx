@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { BrandLink, focusRing } from '@/app/_ui/brand'
 import { Icon } from '@/app/_ui/icons'
+import { checkAccess } from '@/lib/access'
 import { modelLabel } from '@/lib/ai/labels'
 import { locationLabel, type Business, type Insight } from '@/lib/business'
 import { SCOPE_LABEL, choiceLabel, industryLabel, type ChoiceField } from '@/lib/industries'
@@ -26,6 +27,16 @@ export default function DashboardPage() {
       const session = data.session
       if (!session) {
         router.replace('/login')
+        return
+      }
+      const access = await checkAccess(supabase)
+      if (cancelled) return
+      if (access.status === 'waitlist') {
+        router.replace('/waitlist')
+        return
+      }
+      if (access.status === 'error') {
+        setState({ status: 'error', message: access.message })
         return
       }
       const { data: businesses, error } = await supabase

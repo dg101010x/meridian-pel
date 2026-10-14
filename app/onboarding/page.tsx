@@ -19,6 +19,7 @@ import {
   wordCount,
   type CompetitionScope,
 } from '@/lib/industries'
+import { checkAccess } from '@/lib/access'
 import { supabase } from '@/lib/supabase'
 
 type Coords = { latitude: number; longitude: number; accuracy: number }
@@ -114,6 +115,7 @@ function formatAccuracy(metres: number): string {
 export default function OnboardingPage() {
   const router = useRouter()
   const [ready, setReady] = useState(false)
+  const [accessError, setAccessError] = useState<string | null>(null)
   const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<Draft>(EMPTY)
   const [showErrors, setShowErrors] = useState(false)
@@ -131,6 +133,16 @@ export default function OnboardingPage() {
       const { data } = await supabase.auth.getSession()
       if (!data.session) {
         router.replace('/login')
+        return
+      }
+      const access = await checkAccess(supabase)
+      if (cancelled) return
+      if (access.status === 'waitlist') {
+        router.replace('/waitlist')
+        return
+      }
+      if (access.status === 'error') {
+        setAccessError(access.message)
         return
       }
       const { data: existing } = await supabase.from('businesses').select('id').limit(1)
@@ -282,8 +294,8 @@ export default function OnboardingPage() {
   if (!ready) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-50">
-        <p aria-live="polite" className="font-serif text-2xl text-stone-700">
-          Loading
+        <p aria-live="polite" role={accessError ? 'alert' : undefined} className="font-serif text-2xl text-stone-700">
+          {accessError ?? 'Loading'}
         </p>
       </div>
     )

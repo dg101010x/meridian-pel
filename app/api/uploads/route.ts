@@ -4,6 +4,7 @@ import type { Business, Insight } from '@/lib/business'
 import type { InventoryRow, IntakeReport, Kind, SalesRow } from '@/lib/data/intake'
 import { checkInventoryRows, checkSalesRows, computeResults } from '@/lib/data/process'
 import { generateDataInsight } from '@/lib/insights/data'
+import { isAllowed } from '@/lib/access'
 import { bearerToken, createAdminClient, createUserClient } from '@/lib/supabase-server'
 
 export const maxDuration = 60
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
   const supabase = createUserClient(token)
   const { data: auth, error: authError } = await supabase.auth.getUser(token)
   if (authError || !auth.user) return fail(401, 'Sign in again to continue.')
+  if (!(await isAllowed(supabase))) return fail(403, 'Meridian is invite-only for now.')
 
   let body: { businessId?: unknown; kind?: unknown; filename?: unknown; report?: unknown; rows?: unknown }
   try {

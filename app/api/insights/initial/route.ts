@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import type { Business, Insight } from '@/lib/business'
 import { generateInitialInsight } from '@/lib/insights/initial'
+import { isAllowed } from '@/lib/access'
 import { bearerToken, createAdminClient, createUserClient } from '@/lib/supabase-server'
 
 export const maxDuration = 30
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest) {
   const supabase = createUserClient(token)
   const { data: auth, error: authError } = await supabase.auth.getUser(token)
   if (authError || !auth.user) return fail(401, 'Sign in again to continue.')
+  if (!(await isAllowed(supabase))) return fail(403, 'Meridian is invite-only for now.')
 
   let body: { businessId?: unknown; force?: unknown } = {}
   try {
