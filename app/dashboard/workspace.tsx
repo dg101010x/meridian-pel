@@ -19,6 +19,7 @@ import {
 } from '@/lib/data/intake'
 import type { DataResults } from '@/lib/insights/data'
 import { describe, type ElasticityResult } from '@/lib/stats/elasticity'
+import { interval90, type EngineResult } from '@/lib/engine'
 import type { Forecast } from '@/lib/stats/forecast'
 import type { InventoryResult, StockFlag } from '@/lib/stats/inventory'
 import { supabase } from '@/lib/supabase'
@@ -361,6 +362,38 @@ const STATUS_STYLE = {
   insufficient: 'bg-stone-100 text-stone-700',
 } as const
 
+// The LAEE engine's read, shown beside the in-app estimate. It separates promotions and stockouts
+// and refuses to give a number when prices did not really change.
+function EngineSummary({ engine }: { engine: EngineResult }) {
+  const e = engine.business_estimate
+  const iv = e ? interval90(e) : null
+  return (
+    <div className="mb-4 max-w-3xl rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm leading-relaxed text-stone-700">
+      <p className="text-xs font-medium uppercase tracking-wider text-stone-500">Checked by the Meridian engine</p>
+      {engine.status === 'ok' && e ? (
+        <p className="mt-1">
+          After setting aside promotion and stockout days, elasticity across {e.n_products} products is{' '}
+          <strong>{e.value.toFixed(2)}</strong>
+          {iv && (
+            <>
+              {' '}
+              (likely between {iv.lower.toFixed(2)} and {iv.upper.toFixed(2)})
+            </>
+          )}
+          .{e.identification_note ? ` ${e.identification_note}` : ''}
+        </p>
+      ) : (
+        <p className="mt-1">The engine did not give a number for this file.</p>
+      )}
+      {[...engine.reasons, ...engine.warnings].slice(0, 3).map((r) => (
+        <p key={r.code} className="mt-1 text-stone-600">
+          {r.message}
+        </p>
+      ))}
+    </div>
+  )
+}
+
 function ElasticityTable({ result }: { result: ElasticityResult }) {
   const [all, setAll] = useState(false)
   const shown = all ? result.products : result.products.slice(0, 10)
@@ -374,6 +407,7 @@ function ElasticityTable({ result }: { result: ElasticityResult }) {
           {pooled.elasticity < 0 ? describe(pooled.elasticity) : ''}
         </p>
       )}
+      {result.engine && <EngineSummary engine={result.engine} />}
       <div className="overflow-x-auto rounded-2xl border border-stone-200">
         <table className="w-full min-w-[640px] text-left text-sm">
           <caption className="sr-only">Price elasticity by product, biggest sellers first</caption>

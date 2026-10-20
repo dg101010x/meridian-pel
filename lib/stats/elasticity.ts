@@ -9,6 +9,7 @@
 // with standard errors clustered by product, mirroring legacy/src/panel_fit.py.
 
 import type { SalesRow } from '../data/intake'
+import type { EngineResult } from '../engine'
 
 const Z95 = 1.96
 
@@ -47,6 +48,9 @@ export type ElasticityResult = {
   pooled: PooledElasticity
   zero_unit_rows_skipped: number
   caveat: string
+  /** Added by the upload route when the LAEE engine is connected. */
+  engine?: EngineResult
+  engine_error?: string
 }
 
 export const CAVEAT =
