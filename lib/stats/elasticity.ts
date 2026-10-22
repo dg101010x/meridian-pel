@@ -107,7 +107,7 @@ export function estimateElasticities(rows: SalesRow[]): ElasticityResult {
     const sold = pr.filter((r) => r.units > 0)
     zeroSkipped += pr.length - sold.length
     const prices = sold.map((r) => r.price)
-    const distinct = new Set(prices.map((p) => p.toFixed(2))).size
+    const distinct = new Set(prices.map((p) => p.toPrecision(3))).size
     const base = {
       product: name,
       n: sold.length,

@@ -73,3 +73,15 @@ describe('guessMapping priorities', () => {
     expect(m.product).toBe(2)
   })
 })
+
+describe('zero-sales days', () => {
+  it('keeps a day with no sales instead of rejecting it', () => {
+    const t = parseCsv('p,d,pr,u\nTea,2026-01-01,2,0\nTea,2026-01-02,2,5')
+    const { rows, report } = normalizeSales(t, { product: 0, date: 1, price: 2, units: 3 })
+    expect(rows).toEqual([
+      { product: 'Tea', observed_on: '2026-01-01', price: 2, units: 0 },
+      { product: 'Tea', observed_on: '2026-01-02', price: 2, units: 5 },
+    ])
+    expect(report.rows_rejected).toBe(0)
+  })
+})

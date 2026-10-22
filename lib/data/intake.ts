@@ -175,7 +175,7 @@ const cell = (row: string[], i: number | null) => (i === null ? '' : (row[i] ?? 
 
 export function normalizeSales(table: Table, mapping: Record<string, number | null>) {
   const rejections = new Map<string, Rejection>()
-  const merged = new Map<string, { product: string; observed_on: string; revenue: number; units: number }>()
+  const merged = new Map<string, { product: string; observed_on: string; revenue: number; units: number; firstPrice: number }>()
   let duplicates = 0
   table.rows.forEach((row, idx) => {
     const line = idx + 2
@@ -194,14 +194,14 @@ export function normalizeSales(table: Table, mapping: Record<string, number | nu
       prev.revenue += price * units
       prev.units += units
       duplicates++
-    } else merged.set(key, { product, observed_on: date, revenue: price * units, units })
+    } else merged.set(key, { product, observed_on: date, revenue: price * units, units, firstPrice: price })
   })
   // Same product on the same day becomes one row at the unit-weighted average price.
   const rows: SalesRow[] = []
   for (const m of merged.values()) {
-    const price = m.units > 0 ? m.revenue / m.units : 0
-    if (price > 0) rows.push({ product: m.product, observed_on: m.observed_on, price: round(price, 4), units: m.units })
-    else tally(rejections, 'price missing or not above zero', 0)
+    // A day with no sales is still a real observation; it keeps the listed price.
+    const price = m.units > 0 ? m.revenue / m.units : m.firstPrice
+    rows.push({ product: m.product, observed_on: m.observed_on, price: round(price, 6), units: m.units })
   }
   return { rows, report: finish('sales', table.rows.length, rows, rejections, duplicates) }
 }
