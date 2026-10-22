@@ -6,6 +6,8 @@ import { checkInventoryRows, checkSalesRows, computeResults } from '@/lib/data/p
 import { generateDataInsight } from '@/lib/insights/data'
 import { isAllowed } from '@/lib/access'
 import { bearerToken, createAdminClient, createUserClient } from '@/lib/supabase-server'
+import { engineConfigured, estimateWithEngine } from '@/lib/engine'
+import { storeInsight, storeResults } from '@/lib/results-store'
 
 export const maxDuration = 60
 
@@ -76,6 +78,21 @@ export async function POST(request: NextRequest) {
     return fail(500, 'Could not read your existing data.')
   }
   const results = computeResults(sales, stock)
+  // The LAEE engine, when connected, adds its own estimate next to the in-app one; the in-app numbers
+  // stay as the fallback so an engine outage never blocks an upload.
+  if (results.elasticity && sales?.length && engineConfigured()) {
+    const outcome = await estimateWithEngine(sales, {
+      business_id: business.id,
+      industry: business.industry,
+      country_code: business.country_code ?? null,
+      competition_scope: business.competition_scope,
+    }, { timeoutMs: 40_000 })
+    if (outcome.ok) results.elasticity.engine = outcome.result
+    else {
+      results.elasticity.engine_error = outcome.reason
+      console.error('LAEE engine:', outcome.reason)
+    }
+  }
 
   const { data: upload, error: uploadError } = await supabase
     .from('data_uploads')
@@ -99,22 +116,18 @@ export async function POST(request: NextRequest) {
 
   const insight = await generateDataInsight(results)
   const admin = createAdminClient()
-  let persisted = false
-  let savedInsight: Insight | null = null
-  if (admin) {
-    const resultRows = (['elasticity', 'forecast', 'inventory'] as const)
-      .filter((k) => results[k])
-      .map((k) => ({ business_id: business.id, upload_id: upload.id, kind: k, payload: results[k] }))
-    const { error: resultsError } = await admin.from('computed_results').insert(resultRows)
-    const { data, error: insightError } = await admin
-      .from('ai_insights')
-      .insert({ business_id: business.id, scope: 'data', body: insight.points.join('\n'), model: insight.model, grounding: insight.grounding })
-      .select()
-      .single<Insight>()
-    persisted = !resultsError && !insightError
-    savedInsight = data
-    if (!persisted) console.error('Could not store results:', resultsError?.message ?? insightError?.message)
+  const resultRows = (['elasticity', 'forecast', 'inventory'] as const)
+    .filter((k) => results[k])
+    .map((k) => ({ business_id: business.id, upload_id: upload.id, kind: k, payload: results[k] }))
+  const insightRow = { business_id: business.id, scope: 'data' as const, body: insight.points.join('\n'), model: insight.model, grounding: insight.grounding }
+  const stored = await storeResults(admin, supabase, resultRows)
+  const storedInsight = await storeInsight(admin, supabase, insightRow)
+  const persisted = stored.every((r) => r.ok) && storedInsight.ok
+  if (!persisted) {
+    const reason = [...stored, storedInsight].find((r) => !r.ok)
+    console.error('Could not store results:', reason && !reason.ok ? reason.reason : 'unknown')
   }
+  const savedInsight: Insight | null = storedInsight.ok ? { ...insightRow, id: storedInsight.id, created_at: new Date().toISOString() } : null
 
   return NextResponse.json({
     uploadId: upload.id,

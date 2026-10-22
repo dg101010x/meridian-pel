@@ -3,6 +3,7 @@ import type { Business, Insight } from '@/lib/business'
 import { generateInitialInsight } from '@/lib/insights/initial'
 import { isAllowed } from '@/lib/access'
 import { bearerToken, createAdminClient, createUserClient } from '@/lib/supabase-server'
+import { storeInsight } from '@/lib/results-store'
 
 export const maxDuration = 30
 
@@ -75,12 +76,9 @@ export async function POST(request: NextRequest) {
     grounding: result.grounding,
   }
 
-  const admin = createAdminClient()
-  if (admin) {
-    const { data: saved, error: saveError } = await admin.from('ai_insights').insert(row).select().single<Insight>()
-    if (saved) return NextResponse.json({ insight: saved, persisted: true })
-    console.error('Could not store initial insight:', saveError?.message)
-  }
+  const stored = await storeInsight(createAdminClient(), supabase, row)
+  if (stored.ok) return NextResponse.json({ insight: { ...row, id: stored.id, created_at: new Date().toISOString() }, persisted: true })
+  console.error('Could not store initial insight:', stored.reason)
 
   const unsaved: Insight = { ...row, id: null, created_at: new Date().toISOString() }
   return NextResponse.json({ insight: unsaved, persisted: false })

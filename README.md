@@ -13,6 +13,9 @@ The earlier FastAPI demo lives in `legacy/`.
    - `lib/stats/elasticity.ts`: per-product log-log slope with robust standard errors, plus a pooled within-product estimate clustered by product. Products whose price barely moved are reported as "not enough data", not given a number.
    - `lib/stats/forecast.ts`: recent level plus a damped trend, with a range from past week-to-week misses.
    - `lib/stats/inventory.ts`: days of cover from the last 28 days of sales, reorder points, overstock.
+   - When `LAEE_ENGINE_URL` and `LAEE_API_KEY` are set, the product-day rows (no names, addresses or
+     coordinates) also go to the private LAEE engine, whose estimate is shown beside the in-app one. An engine
+     failure is logged and the upload still succeeds with the in-app numbers.
 3. **Summarise** (`lib/insights/data.ts`): a language model may only restate the computed facts. Every number
    in its reply must appear in those facts or the reply is discarded for fixed wording. The profile-only
    guidance (`lib/insights/initial.ts`) works the same way and is labelled "not measured".
@@ -29,7 +32,8 @@ npm test
 ```
 
 Apply `supabase/migrations/` to your project first. Tenant isolation is row-level security through
-`business_members`; computed results and AI insights are written by the server with the service role.
+`business_members`; computed results and AI insights are written by the server, either with the service role or, without one,
+as rows signed with `RESULTS_SIGNING_KEY` and checked by `public.store_signed_result` under the user's own token.
 
 ## Limits
 
