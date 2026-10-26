@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { focusRing } from '@/app/_ui/brand'
 import { Icon, type IconName } from '@/app/_ui/icons'
 import { modelLabel } from '@/lib/ai/labels'
@@ -23,6 +23,11 @@ import { interval90, type EngineResult } from '@/lib/engine'
 import type { Forecast } from '@/lib/stats/forecast'
 import type { InventoryResult, StockFlag } from '@/lib/stats/inventory'
 import { supabase } from '@/lib/supabase'
+import { demoSalesRows } from '@/lib/demo'
+import { estimateElasticities } from '@/lib/stats/elasticity'
+import { forecastDemand } from '@/lib/stats/forecast'
+import type { HistoryRow } from '@/lib/stats/price-history'
+import { ProductCards } from './reaction'
 
 type Measured = { results: DataResults; insight: Insight | null; reports: Partial<Record<Kind, IntakeReport>> }
 
@@ -68,6 +73,33 @@ export function Workspace({ business, guidance }: { business: Business; guidance
 
   const has = Boolean(measured.results.elasticity || measured.results.inventory)
 
+  // The price history behind a verdict is read on demand, under the signed-in user's row-level security.
+  const loadHistory = useCallback(
+    async (product: string): Promise<HistoryRow[]> => {
+      const pattern = product.replace(/[\\%_]/g, '\\$&') // match the product name literally, whatever its case
+      const { data, error } = await supabase
+        .from('sales_observations')
+        .select('observed_on,price,units')
+        .eq('business_id', business.id)
+        .ilike('product', pattern)
+        .order('observed_on', { ascending: true })
+        .range(0, 1999)
+      if (error) throw new Error(error.message)
+      return (data ?? []).map((r) => ({ observed_on: r.observed_on as string, price: Number(r.price), units: Number(r.units) }))
+    },
+    [business.id],
+  )
+
+  const [showDemo, setShowDemo] = useState(false)
+  const demo = useMemo(() => {
+    if (!showDemo) return null
+    const rows = demoSalesRows()
+    return {
+      results: { elasticity: estimateElasticities(rows), forecast: forecastDemand(rows), inventory: null } as DataResults,
+      loadHistory: async (product: string): Promise<HistoryRow[]> => rows.filter((r) => r.product === product),
+    }
+  }, [showDemo])
+
   return (
     <>
       <div className="grid gap-6 lg:grid-cols-3">
@@ -96,7 +128,7 @@ export function Workspace({ business, guidance }: { business: Business; guidance
           />
         </aside>
       </div>
-      <MeasuredNumbers measured={measured} has={has} loaded={loaded} />
+      <MeasuredNumbers measured={measured} has={has} loaded={loaded} loadHistory={loadHistory} demo={demo} onDemo={setShowDemo} />
     </>
   )
 }
@@ -308,8 +340,25 @@ function ReportSummary({ report }: { report: IntakeReport }) {
   )
 }
 
-function MeasuredNumbers({ measured, has, loaded }: { measured: Measured; has: boolean; loaded: boolean }) {
-  const { results, insight } = measured
+type Demo = { results: DataResults; loadHistory: (product: string) => Promise<HistoryRow[]> }
+
+function MeasuredNumbers({
+  measured,
+  has,
+  loaded,
+  loadHistory,
+  demo,
+  onDemo,
+}: {
+  measured: Measured
+  has: boolean
+  loaded: boolean
+  loadHistory: (product: string) => Promise<HistoryRow[]>
+  demo: Demo | null
+  onDemo: (on: boolean) => void
+}) {
+  const { insight } = measured
+  const results = demo ? demo.results : measured.results
   return (
     <section aria-labelledby="measured-heading" className="mt-6 rounded-3xl border border-stone-200 bg-white p-6 sm:p-8">
       <p className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-blue-800">
@@ -317,19 +366,46 @@ function MeasuredNumbers({ measured, has, loaded }: { measured: Measured; has: b
         Measured
       </p>
       <h2 id="measured-heading" className="mt-5 font-serif text-3xl sm:text-4xl">
-        Measured numbers
+        {demo ? 'A sample shop' : 'What your sales say'}
       </h2>
 
-      {!has && (
-        <p className="mt-3 max-w-2xl leading-relaxed text-stone-600">
-          {loaded
-            ? 'None yet. After your first sales upload, each product gets a price elasticity with the range it could fall in. Nothing in this section is ever estimated from your profile.'
-            : 'Loading'}
-        </p>
+      {demo && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-stone-300 bg-stone-50 p-4 text-sm text-stone-700">
+          <p className="max-w-2xl">
+            These are made-up sales for a corner shop, so you can see how Meridian reads a file. Nothing here is from your
+            business and nothing is saved.
+          </p>
+          <button
+            type="button"
+            onClick={() => onDemo(false)}
+            className={`min-h-11 rounded-full bg-stone-900 px-4 text-sm font-semibold text-white hover:bg-stone-700 ${focusRing}`}
+          >
+            Close the sample
+          </button>
+        </div>
       )}
 
-      {insight && <Summary insight={insight} />}
-      {results.elasticity && <ElasticityTable result={results.elasticity} />}
+      {!has && !demo && (
+        <div className="mt-3 max-w-2xl">
+          <p className="leading-relaxed text-stone-600">
+            {loaded
+              ? 'Nothing yet. After your first sales upload, each product gets a plain verdict and the range behind it. Nothing in this section is ever estimated from your profile.'
+              : 'Loading'}
+          </p>
+          {loaded && (
+            <button
+              type="button"
+              onClick={() => onDemo(true)}
+              className={`mt-4 min-h-11 rounded-full border border-stone-300 px-4 text-sm font-semibold text-stone-900 hover:bg-stone-50 ${focusRing}`}
+            >
+              See a sample shop first
+            </button>
+          )}
+        </div>
+      )}
+
+      {!demo && insight && <Summary insight={insight} />}
+      {results.elasticity && <ElasticityTable result={results.elasticity} loadHistory={demo ? demo.loadHistory : loadHistory} />}
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {results.forecast && <ForecastTile forecast={results.forecast} />}
         {results.inventory && <InventoryList inventory={results.inventory} />}
@@ -354,13 +430,6 @@ function Summary({ insight }: { insight: Insight }) {
     </div>
   )
 }
-
-const STATUS_LABEL = { estimated: 'Measured', uncertain: 'Uncertain', insufficient: 'Not enough data' } as const
-const STATUS_STYLE = {
-  estimated: 'bg-blue-50 text-blue-800',
-  uncertain: 'bg-amber-50 text-amber-900',
-  insufficient: 'bg-stone-100 text-stone-700',
-} as const
 
 // The LAEE engine's read, shown beside the in-app estimate. It separates promotions and stockouts
 // and refuses to give a number when prices did not really change.
@@ -394,9 +463,15 @@ function EngineSummary({ engine }: { engine: EngineResult }) {
   )
 }
 
-function ElasticityTable({ result }: { result: ElasticityResult }) {
+function ElasticityTable({
+  result,
+  loadHistory,
+}: {
+  result: ElasticityResult
+  loadHistory: (product: string) => Promise<HistoryRow[]>
+}) {
   const [all, setAll] = useState(false)
-  const shown = all ? result.products : result.products.slice(0, 10)
+  const shown = all ? result.products : result.products.slice(0, 6)
   const { pooled } = result
   return (
     <div className="mt-6">
@@ -408,43 +483,12 @@ function ElasticityTable({ result }: { result: ElasticityResult }) {
         </p>
       )}
       {result.engine && <EngineSummary engine={result.engine} />}
-      <div className="overflow-x-auto rounded-2xl border border-stone-200">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <caption className="sr-only">Price elasticity by product, biggest sellers first</caption>
-          <thead className="bg-stone-50 text-xs uppercase tracking-wider text-stone-600">
-            <tr>
-              <th scope="col" className="px-4 py-3">Product</th>
-              <th scope="col" className="px-4 py-3">Elasticity</th>
-              <th scope="col" className="px-4 py-3">Range</th>
-              <th scope="col" className="px-4 py-3">Days</th>
-              <th scope="col" className="px-4 py-3">What it means</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {shown.map((p) => (
-              <tr key={p.product} className="align-top">
-                <th scope="row" className="px-4 py-3 font-semibold text-stone-900">{p.product}</th>
-                <td className="px-4 py-3 tabular-nums">{p.elasticity === null ? '—' : p.elasticity.toFixed(2)}</td>
-                <td className="px-4 py-3 tabular-nums">
-                  {p.ci_low === null || p.ci_high === null ? '—' : `${p.ci_low.toFixed(2)} to ${p.ci_high.toFixed(2)}`}
-                </td>
-                <td className="px-4 py-3 tabular-nums">{p.n}</td>
-                <td className="px-4 py-3 text-stone-700">
-                  <span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[p.status]}`}>
-                    {STATUS_LABEL[p.status]}
-                  </span>
-                  {p.status === 'estimated' && p.elasticity !== null ? describe(p.elasticity) : p.note}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {result.products.length > 10 && (
+      <ProductCards products={shown} loadHistory={loadHistory} />
+      {result.products.length > 6 && (
         <button
           type="button"
           onClick={() => setAll(!all)}
-          className={`mt-3 min-h-11 rounded-full px-4 text-sm font-semibold text-stone-700 hover:bg-stone-100 ${focusRing}`}
+          className={`mt-4 min-h-11 rounded-full px-4 text-sm font-semibold text-stone-700 hover:bg-stone-100 ${focusRing}`}
         >
           {all ? 'Show fewer' : `Show all ${result.products.length} products`}
         </button>
