@@ -10,6 +10,7 @@
 
 import type { SalesRow } from '../data/intake'
 import type { EngineResult } from '../engine'
+import { buildHistory } from './price-history'
 
 const Z95 = 1.96
 
@@ -28,6 +29,9 @@ export type ProductElasticity = {
   avg_units: number
   revenue: number
   status: ElasticityStatus
+  /** Price changes big enough and long enough to count as evidence (see price-history.ts). Absent on older results. */
+  changes_counted?: number
+  changes_total?: number
   elasticity: number | null
   ci_low: number | null
   ci_high: number | null
@@ -108,7 +112,10 @@ export function estimateElasticities(rows: SalesRow[]): ElasticityResult {
     zeroSkipped += pr.length - sold.length
     const prices = sold.map((r) => r.price)
     const distinct = new Set(prices.map((p) => p.toPrecision(3))).size
+    const history = buildHistory(pr)
     const base = {
+      changes_counted: history.qualifying,
+      changes_total: history.changes.length,
       product: name,
       n: sold.length,
       distinct_prices: distinct,

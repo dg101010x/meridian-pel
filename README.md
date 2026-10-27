@@ -16,6 +16,10 @@ The earlier FastAPI demo lives in `legacy/`.
    - When `LAEE_ENGINE_URL` and `LAEE_API_KEY` are set, the product-day rows (no names, addresses or
      coordinates) also go to the private LAEE engine, whose estimate is shown beside the in-app one. An engine
      failure is logged and the upload still succeeds with the in-app numbers.
+   - `lib/verdict.ts` turns each product's range into one of three plain verdicts: hold, try a small rise, or run a price test.
+     A fitted slope never becomes advice on its own: if fewer than three price changes lasted three weeks (`lib/stats/price-history.ts`),
+     the verdict is "run a price test". Under each card, the price history shows which changes counted and how many are still needed.
+     `lib/demo.ts` builds a made-up shop so the dashboard can be explored before uploading; nothing about it is stored.
 3. **Summarise** (`lib/insights/data.ts`): a language model may only restate the computed facts. Every number
    in its reply must appear in those facts or the reply is discarded for fixed wording. The profile-only
    guidance (`lib/insights/initial.ts`) works the same way and is labelled "not measured".
