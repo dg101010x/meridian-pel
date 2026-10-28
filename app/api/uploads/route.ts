@@ -86,6 +86,7 @@ export async function POST(request: NextRequest) {
       industry: business.industry,
       country_code: business.country_code ?? null,
       competition_scope: business.competition_scope,
+      price_point: business.key_components?.price_point ?? undefined,
     }, { timeoutMs: 40_000 })
     if (outcome.ok) results.elasticity.engine = outcome.result
     else {
