@@ -431,11 +431,20 @@ function Summary({ insight }: { insight: Insight }) {
   )
 }
 
-// The LAEE engine's read, shown beside the in-app estimate. It separates promotions and stockouts
-// and refuses to give a number when prices did not really change.
+// The LAEE engine's read, shown beside the in-app estimate. It separates promotions and stockouts,
+// refuses to give a number when prices did not really change, and says how much of any number rests
+// on this business's own sales versus what similar businesses show.
+type Interval = ReturnType<typeof interval90>
+const at90 = (intervals: { level: number; lower: number; upper: number }[]): Interval =>
+  intervals.find((i) => Math.abs(i.level - 0.9) < 1e-9) ?? null
+const range90 = (iv: Interval) => (iv ? ` (likely ${iv.lower.toFixed(2)} to ${iv.upper.toFixed(2)})` : '')
+
 function EngineSummary({ engine }: { engine: EngineResult }) {
   const e = engine.business_estimate
-  const iv = e ? interval90(e) : null
+  const combined = engine.prior_adjusted
+  // A benchmark is never presented as a measurement of this business.
+  const benchmark = engine.prior_only ?? (combined?.is_benchmark ? combined : null)
+  const cautious = [combined, benchmark].find((p) => p && !p.guardrails.used_for_price_recommendation)
   return (
     <div className="mb-4 max-w-3xl rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm leading-relaxed text-stone-700">
       <p className="text-xs font-medium uppercase tracking-wider text-stone-500">Checked by the Meridian engine</p>
@@ -443,16 +452,35 @@ function EngineSummary({ engine }: { engine: EngineResult }) {
         <p className="mt-1">
           After setting aside promotion and stockout days, elasticity across {e.n_products} products is{' '}
           <strong>{e.value.toFixed(2)}</strong>
-          {iv && (
-            <>
-              {' '}
-              (likely between {iv.lower.toFixed(2)} and {iv.upper.toFixed(2)})
-            </>
-          )}
-          .{e.identification_note ? ` ${e.identification_note}` : ''}
+          {range90(interval90(e))}.{e.identification_note ? ` ${e.identification_note}` : ''}
         </p>
       ) : (
-        <p className="mt-1">The engine did not give a number for this file.</p>
+        <p className="mt-1">The engine did not give a measured number for this file.</p>
+      )}
+      {combined && !combined.is_benchmark && (
+        <p className="mt-2">
+          Combined with what similar businesses show: <strong>{combined.value.toFixed(2)}</strong>
+          {range90(at90(combined.intervals))}. {combined.headline}.
+        </p>
+      )}
+      {benchmark && (
+        <p className="mt-2">
+          Benchmark for businesses like yours: <strong>{benchmark.value.toFixed(2)}</strong>
+          {range90(at90(benchmark.intervals))}. {benchmark.headline}.
+        </p>
+      )}
+      {[combined, benchmark].flatMap((p) => p?.caveats ?? []).slice(0, 2).map((c) => (
+        <p key={c} className="mt-1 text-stone-600">
+          {c}
+        </p>
+      ))}
+      {cautious && (
+        <p className="mt-2 font-medium text-stone-800">
+          This is not enough to base a price change on.
+          {cautious.guardrails.max_exploratory_step
+            ? ` Keep any change to a small test, up to ${Math.round(cautious.guardrails.max_exploratory_step * 100)}%.`
+            : ' Keep any change to a small test.'}
+        </p>
       )}
       {[...engine.reasons, ...engine.warnings].slice(0, 3).map((r) => (
         <p key={r.code} className="mt-1 text-stone-600">

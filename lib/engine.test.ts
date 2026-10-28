@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { engineConfigured, estimateWithEngine, interval90, parseEngineResult, toObservations } from './engine'
+import { engineConfigured, estimateWithEngine, interval90, parseEngineResult, parsePriorEstimate, toObservations } from './engine'
 
 const estimate = {
   value: -1.2,
@@ -82,5 +82,75 @@ describe('estimateWithEngine', () => {
     expect(await estimateWithEngine(rows, context, { fetchFn: down })).toEqual({ ok: false, reason: 'engine returned 503' })
     const broken = vi.fn(async () => Promise.reject(new TypeError('fetch failed')))
     expect(await estimateWithEngine(rows, context, { fetchFn: broken })).toEqual({ ok: false, reason: 'engine request failed: fetch failed' })
+  })
+})
+
+const prior = {
+  value: -1.47,
+  std_error: 0.51,
+  intervals: [{ level: 0.9, lower: -2.3, upper: -0.64 }],
+  label: 'blended',
+  is_benchmark: false,
+  own_data_share: 0.77,
+  headline: 'Based 77% on your own data',
+  caveats: [],
+  flags: [],
+  method: 'hier_posterior',
+  identification_tier: 5,
+  guardrails: { confidence_cap: null, max_exploratory_step: null, recommend_price_change: true, propose_experiment: false, used_for_price_recommendation: true },
+}
+const benchmark = {
+  ...prior,
+  label: 'prior_only',
+  is_benchmark: true,
+  own_data_share: null,
+  headline: 'Starting estimate from published research; not yet measured for your business',
+  method: 'prior_only',
+  identification_tier: 7,
+  guardrails: { confidence_cap: 'low', max_exploratory_step: 0.05, recommend_price_change: false, propose_experiment: true, used_for_price_recommendation: false },
+}
+
+describe('prior fields', () => {
+  it('reads a combined estimate and a benchmark, with is_benchmark following the label', () => {
+    const r = parseEngineResult({ ...reply, prior_adjusted: prior, prior_only: benchmark })!
+    expect(r.prior_adjusted).toMatchObject({ label: 'blended', is_benchmark: false, own_data_share: 0.77 })
+    expect(r.prior_only).toMatchObject({ label: 'prior_only', is_benchmark: true })
+    expect(r.prior_only?.guardrails).toMatchObject({ max_exploratory_step: 0.05, used_for_price_recommendation: false })
+  })
+
+  it('treats a label of prior_only as a benchmark even if the flag says otherwise', () => {
+    expect(parsePriorEstimate({ ...benchmark, is_benchmark: false })?.is_benchmark).toBe(true)
+  })
+
+  it('is absent on older engine replies and never breaks the data-only numbers', () => {
+    const r = parseEngineResult(reply)!
+    expect(r.prior_adjusted).toBeNull()
+    expect(r.prior_only).toBeNull()
+    expect(r.business_estimate?.value).toBe(-1.2)
+  })
+
+  it('drops a malformed prior block but keeps the rest of the reply', () => {
+    const r = parseEngineResult({ ...reply, prior_adjusted: { ...prior, label: 'great' }, prior_only: { value: 'x' } })!
+    expect(r.status).toBe('ok')
+    expect(r.prior_adjusted).toBeNull()
+    expect(r.prior_only).toBeNull()
+    expect(parsePriorEstimate({ ...prior, guardrails: undefined })).toBeNull()
+    expect(parsePriorEstimate({ ...prior, value: Number.NaN })).toBeNull()
+  })
+
+  it('reads per-product prior estimates', () => {
+    const r = parseEngineResult({ ...reply, products: [{ ...reply.products[0], prior_adjusted: prior }] })!
+    expect(r.products[0].prior_adjusted?.label).toBe('blended')
+  })
+
+  it('sends price_point when known and leaves it out when not', async () => {
+    vi.stubEnv('LAEE_ENGINE_URL', 'https://engine.example')
+    vi.stubEnv('LAEE_API_KEY', 'secret')
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify(reply), { status: 200 }))
+    await estimateWithEngine(rows, { ...context, price_point: 'budget' }, { fetchFn })
+    await estimateWithEngine(rows, { ...context, price_point: undefined }, { fetchFn })
+    const bodies = fetchFn.mock.calls.map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string))
+    expect(bodies[0].business.price_point).toBe('budget')
+    expect('price_point' in bodies[1].business).toBe(false)
   })
 })
