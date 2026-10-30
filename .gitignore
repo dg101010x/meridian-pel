@@ -31,3 +31,6 @@ data/collection.log
 *.tsbuildinfo
 .next/
 node_modules/
+
+# Private estimation engine, fetched at build time by scripts/fetch-engine.mjs
+/engine/
