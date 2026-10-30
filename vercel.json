@@ -1,5 +1,13 @@
 {
   "buildCommand": "next build",
   "outputDirectory": ".next",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/v1/*.py": {
+      "maxDuration": 60,
+      "includeFiles": "engine/src/**",
+      "excludeFiles": "{engine/docs,engine/research,engine/research_notes,engine/reports,engine/tests,engine/.venv,legacy,node_modules,.next,app,lib,public,supabase,tests}/**"
+    }
+  }
 }

@@ -39,6 +39,16 @@ Apply `supabase/migrations/` to your project first. Tenant isolation is row-leve
 `business_members`; computed results and AI insights are written by the server, either with the service role or, without one,
 as rows signed with `RESULTS_SIGNING_KEY` and checked by `public.store_signed_result` under the user's own token.
 
+## The estimation engine
+
+`engine/` is a git submodule that points at a private repository; this repository holds only the pointer, not
+the code. Vercel fetches it when it builds (its GitHub connection can read the private repo), and
+`api/v1/*.py` are thin HTTP entry points that call into it. They are served by this same project:
+`/api/v1/health`, `/api/v1/selftest`, `/api/v1/estimate`, `/api/v1/ingest` and `/api/v1/recommend`.
+Environment variables: `LAEE_API_KEY` (bearer key the app sends), `LAEE_ENGINE_URL` (this project's own address),
+`RESULTS_SIGNING_KEY`. To work on the app without the engine, clone normally; to include it, run
+`git submodule update --init` (needs access to the private repository).
+
 ## Limits
 
 - Elasticities describe how this business's sales moved when its prices moved. Promotions, holidays and
