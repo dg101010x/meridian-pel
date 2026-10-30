@@ -41,13 +41,15 @@ as rows signed with `RESULTS_SIGNING_KEY` and checked by `public.store_signed_re
 
 ## The estimation engine
 
-`engine/` is a git submodule that points at a private repository; this repository holds only the pointer, not
-the code. Vercel fetches it when it builds (its GitHub connection can read the private repo), and
-`api/v1/*.py` are thin HTTP entry points that call into it. They are served by this same project:
-`/api/v1/health`, `/api/v1/selftest`, `/api/v1/estimate`, `/api/v1/ingest` and `/api/v1/recommend`.
-Environment variables: `LAEE_API_KEY` (bearer key the app sends), `LAEE_ENGINE_URL` (this project's own address),
-`RESULTS_SIGNING_KEY`. To work on the app without the engine, clone normally; to include it, run
-`git submodule update --init` (needs access to the private repository).
+The estimation engine lives in a private repository and is never committed here. At build time
+`scripts/fetch-engine.mjs` downloads the commit named in `engine.version` into `engine/` (git-ignored) using a
+read-only token, `ENGINE_REPO_TOKEN`, set in the Vercel project. `api/v1/*.py` are thin HTTP entry points that call
+into it, served by this same project: `/api/v1/health`, `/api/v1/selftest`, `/api/v1/estimate`, `/api/v1/ingest`
+and `/api/v1/recommend`. Without the token the app still builds and those routes answer 503 "engine not installed".
+To move to a newer engine, put its full commit hash in `engine.version`.
+
+Environment variables: `ENGINE_REPO_TOKEN` (build only), `LAEE_API_KEY` (bearer key the app sends),
+`LAEE_ENGINE_URL` (this project's own address), `RESULTS_SIGNING_KEY`.
 
 ## Limits
 
