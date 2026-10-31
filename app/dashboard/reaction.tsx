@@ -204,7 +204,7 @@ export function PriceHistoryStrip({ product, history }: { product: string; histo
 // ---------------------------------------------------------------------------------------------
 // One card per product: the verdict first, the numbers behind it second.
 
-const KIND_STYLE: Record<VerdictKind, { chip: string; icon: IconName; label: string }> = {
+export const KIND_STYLE: Record<VerdictKind, { chip: string; icon: IconName; label: string }> = {
   try_rise: { chip: 'bg-blue-50 text-blue-800', icon: 'trend', label: 'Room to try' },
   hold: { chip: 'bg-amber-50 text-amber-900', icon: 'shield', label: 'Careful' },
   test: { chip: 'bg-stone-100 text-stone-700', icon: 'refresh', label: 'Not proven yet' },
