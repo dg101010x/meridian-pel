@@ -19,7 +19,7 @@ import {
 } from '@/lib/data/intake'
 import type { DataResults } from '@/lib/insights/data'
 import { describe, type ElasticityResult } from '@/lib/stats/elasticity'
-import { interval90, type EngineResult } from '@/lib/engine'
+import { readEngine, type EngineResult } from '@/lib/engine'
 import type { Forecast } from '@/lib/stats/forecast'
 import type { InventoryResult, StockFlag } from '@/lib/stats/inventory'
 import { supabase } from '@/lib/supabase'
@@ -431,32 +431,98 @@ function Summary({ insight }: { insight: Insight }) {
   )
 }
 
-// The LAEE engine's read, shown beside the in-app estimate. It separates promotions and stockouts
-// and refuses to give a number when prices did not really change.
+// The LAEE engine's read, shown beside the in-app estimate. What may be shown, and as what, is decided in
+// readEngine (lib/engine.ts): a number counts as measured only with strong enough evidence, the first-pass
+// estimate is always called interim, and a benchmark is never presented as this shop's own result.
+const fmt = (n: number) => n.toFixed(2)
+const between = (r: { low: number | null; high: number | null }) =>
+  r.low !== null && r.high !== null ? ` (likely between ${fmt(r.low)} and ${fmt(r.high)})` : ''
+
 function EngineSummary({ engine }: { engine: EngineResult }) {
-  const e = engine.business_estimate
-  const iv = e ? interval90(e) : null
+  const r = readEngine(engine)
+  const nothing = !r.measured && !r.interim && !r.prior
   return (
     <div className="mb-4 max-w-3xl rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm leading-relaxed text-stone-700">
       <p className="text-xs font-medium uppercase tracking-wider text-stone-500">Checked by the Meridian engine</p>
-      {engine.status === 'ok' && e ? (
-        <p className="mt-1">
-          After setting aside promotion and stockout days, elasticity across {e.n_products} products is{' '}
-          <strong>{e.value.toFixed(2)}</strong>
-          {iv && (
-            <>
-              {' '}
-              (likely between {iv.lower.toFixed(2)} and {iv.upper.toFixed(2)})
-            </>
+
+      {r.rating && (
+        <div className="mt-2">
+          {r.measured ? (
+            <p>
+              <strong>Before and after your price changes:</strong> {r.measured.sentence} Elasticity{' '}
+              <strong>{fmt(r.measured.value)}</strong>
+              {between(r.measured)}.
+            </p>
+          ) : (
+            <p>
+              <strong>Before and after your price changes:</strong> not enough yet to give a number.
+            </p>
           )}
-          .{e.identification_note ? ` ${e.identification_note}` : ''}
-        </p>
-      ) : (
-        <p className="mt-1">The engine did not give a number for this file.</p>
+          <p className="mt-1">
+            Strength of evidence: <strong>{r.rating.name}</strong> ({r.rating.tier} on a scale of 1 to 7, where 1 is a planned
+            price test and 7 is nothing measured).
+          </p>
+          {(r.rating.why.length > 0 || r.rating.steps.length > 0) && (
+            <details className="mt-1">
+              <summary className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-1 font-semibold text-stone-800 ${focusRing}`}>
+                Why this rating, and how to strengthen it
+              </summary>
+              {r.rating.why.length > 0 && (
+                <ul className="ml-5 list-disc space-y-1">
+                  {r.rating.why.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              )}
+              {r.rating.steps.length > 0 && (
+                <>
+                  <p className="mt-2 font-semibold text-stone-800">To strengthen it</p>
+                  <ul className="ml-5 list-disc space-y-1">
+                    {r.rating.steps.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {r.rating.sensitivity && <p className="mt-2 text-stone-600">{r.rating.sensitivity}</p>}
+            </details>
+          )}
+        </div>
       )}
-      {[...engine.reasons, ...engine.warnings].slice(0, 3).map((r) => (
-        <p key={r.code} className="mt-1 text-stone-600">
-          {r.message}
+
+      {r.interim && (
+        <p className="mt-2">
+          <strong>Interim estimate:</strong> across {r.interim.products} products, elasticity is <strong>{fmt(r.interim.value)}</strong>
+          {between(r.interim)}. A first look from comparing sales with prices over time, not a controlled test.
+        </p>
+      )}
+
+      {r.prior && (
+        <div className="mt-2">
+          {r.prior.kind === 'benchmark' ? (
+            <p>
+              <strong>Starting benchmark for your industry:</strong> {fmt(r.prior.value)}
+              {between(r.prior)}. {r.prior.headline}
+            </p>
+          ) : (
+            <p>
+              <strong>{r.prior.headline || 'Combined with published research'}:</strong> {fmt(r.prior.value)}
+              {between(r.prior)}.
+            </p>
+          )}
+          {r.prior.caveats.map((c) => (
+            <p key={c} className="mt-1 text-stone-600">
+              {c}
+            </p>
+          ))}
+          {!r.prior.usableForPricing && <p className="mt-1 text-stone-600">Do not set prices from this number alone.</p>}
+        </div>
+      )}
+
+      {nothing && <p className="mt-2">The engine did not give a number for this file.</p>}
+      {r.notes.map((n) => (
+        <p key={n} className="mt-1 text-stone-600">
+          {n}
         </p>
       ))}
     </div>
