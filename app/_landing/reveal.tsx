@@ -1,6 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+
+const noopSubscribe = () => () => {}
+const canAnimate = () =>
+  !window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window
 
 export function Reveal({
   children,
@@ -12,19 +16,12 @@ export function Reveal({
   delay?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [armed, setArmed] = useState(false)
+  const armed = useSyncExternalStore(noopSubscribe, canAnimate, () => false)
   const [shown, setShown] = useState(false)
 
   useEffect(() => {
     const el = ref.current
-    if (!el) return
-    if (
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      !('IntersectionObserver' in window)
-    ) {
-      return
-    }
-    setArmed(true)
+    if (!el || !armed) return
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -36,7 +33,7 @@ export function Reveal({
     )
     io.observe(el)
     return () => io.disconnect()
-  }, [])
+  }, [armed])
 
   return (
     <div

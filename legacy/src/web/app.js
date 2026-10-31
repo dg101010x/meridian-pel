@@ -133,13 +133,13 @@
     $$(".theme-toggle button").forEach(function (b) {
       b.setAttribute("aria-pressed", String(b.dataset.themeSet === pref));
     });
-    try { localStorage.setItem("pep-theme", pref); } catch (e) { /* private mode */ }
+    try { localStorage.setItem("pep-theme", pref); } catch { /* private mode */ }
     renderCharts();
   }
 
   function initTheme() {
     var saved = "system";
-    try { saved = localStorage.getItem("pep-theme") || "system"; } catch (e) { /* ignore */ }
+    try { saved = localStorage.getItem("pep-theme") || "system"; } catch { /* ignore */ }
     applyTheme(saved);
     $$(".theme-toggle button").forEach(function (b) {
       b.addEventListener("click", function () { applyTheme(b.dataset.themeSet); });

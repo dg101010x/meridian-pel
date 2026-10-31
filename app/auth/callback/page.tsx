@@ -2,30 +2,34 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { BrandMark, focusRing } from '@/app/_ui/brand'
 import { supabase } from '@/lib/supabase'
 
+const noopSubscribe = () => () => {}
+const readProviderError = () => {
+  const query = new URLSearchParams(window.location.search)
+  const hash = new URLSearchParams(window.location.hash.slice(1))
+  const description = query.get('error_description') ?? hash.get('error_description')
+  return description ? description.replace(/\+/g, ' ') : null
+}
+
 export default function AuthCallbackPage() {
   const router = useRouter()
-  const [error, setError] = useState<string | null>(null)
+  const providerError = useSyncExternalStore(noopSubscribe, readProviderError, () => null)
+  const [sessionError, setSessionError] = useState<string | null>(null)
+  const error = providerError ?? sessionError
 
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search)
-    const hash = new URLSearchParams(window.location.hash.slice(1))
-    const providerError = query.get('error_description') ?? hash.get('error_description')
-    if (providerError) {
-      setError(providerError.replace(/\+/g, ' '))
-      return
-    }
+    if (providerError) return
 
     let cancelled = false
     // getSession waits for the client to finish exchanging the ?code= from the redirect.
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+    supabase.auth.getSession().then(({ data, error: getSessionError }) => {
       if (cancelled) return
-      if (sessionError || !data.session) {
-        setError(
-          sessionError?.message ??
+      if (getSessionError || !data.session) {
+        setSessionError(
+          getSessionError?.message ??
             'Sign-in did not finish. Start again from the same browser you signed in with.',
         )
         return
@@ -35,7 +39,7 @@ export default function AuthCallbackPage() {
     return () => {
       cancelled = true
     }
-  }, [router])
+  }, [router, providerError])
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-stone-50 px-6">
