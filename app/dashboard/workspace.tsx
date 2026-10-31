@@ -27,7 +27,7 @@ import { demoSalesRows } from '@/lib/demo'
 import { estimateElasticities } from '@/lib/stats/elasticity'
 import { forecastDemand } from '@/lib/stats/forecast'
 import type { HistoryRow } from '@/lib/stats/price-history'
-import { ProductCards } from './reaction'
+import { ProductPicker, type Ask } from './picker'
 
 type Measured = { results: DataResults; insight: Insight | null; reports: Partial<Record<Kind, IntakeReport>> }
 
@@ -90,6 +90,22 @@ export function Workspace({ business, guidance }: { business: Business; guidance
     [business.id],
   )
 
+  const ask = useCallback(
+    async (product: string, question: string): Promise<string> => {
+      const { data } = await supabase.auth.getSession()
+      if (!data.session) throw new Error('signed out')
+      const res = await fetch('/api/why', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
+        body: JSON.stringify({ businessId: business.id, product, question }),
+      })
+      const body = (await res.json().catch(() => null)) as { answer?: unknown } | null
+      if (!res.ok || typeof body?.answer !== 'string') throw new Error('no answer')
+      return body.answer
+    },
+    [business.id],
+  )
+
   const [showDemo, setShowDemo] = useState(false)
   const demo = useMemo(() => {
     if (!showDemo) return null
@@ -103,7 +119,18 @@ export function Workspace({ business, guidance }: { business: Business; guidance
   return (
     <>
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">{guidance}</div>
+        <div className="lg:col-span-2">
+          {has ? (
+            <details className="rounded-2xl border border-stone-200 bg-white p-4">
+              <summary className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-2 font-semibold text-stone-900 ${focusRing}`}>
+                A first read from your profile (guidance, not measured)
+              </summary>
+              <div className="mt-3">{guidance}</div>
+            </details>
+          ) : (
+            guidance
+          )}
+        </div>
         <aside aria-labelledby="add-data-heading" className="space-y-4">
           <h2 id="add-data-heading" className="font-serif text-3xl">
             Add your data
@@ -128,7 +155,7 @@ export function Workspace({ business, guidance }: { business: Business; guidance
           />
         </aside>
       </div>
-      <MeasuredNumbers measured={measured} has={has} loaded={loaded} loadHistory={loadHistory} demo={demo} onDemo={setShowDemo} />
+      <MeasuredNumbers measured={measured} has={has} loaded={loaded} loadHistory={loadHistory} ask={ask} demo={demo} onDemo={setShowDemo} />
     </>
   )
 }
@@ -347,6 +374,7 @@ function MeasuredNumbers({
   has,
   loaded,
   loadHistory,
+  ask,
   demo,
   onDemo,
 }: {
@@ -354,6 +382,7 @@ function MeasuredNumbers({
   has: boolean
   loaded: boolean
   loadHistory: (product: string) => Promise<HistoryRow[]>
+  ask: Ask
   demo: Demo | null
   onDemo: (on: boolean) => void
 }) {
@@ -404,12 +433,21 @@ function MeasuredNumbers({
         </div>
       )}
 
-      {!demo && insight && <Summary insight={insight} />}
-      {results.elasticity && <ElasticityTable result={results.elasticity} loadHistory={demo ? demo.loadHistory : loadHistory} />}
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        {results.forecast && <ForecastTile forecast={results.forecast} />}
-        {results.inventory && <InventoryList inventory={results.inventory} />}
-      </div>
+      {results.elasticity && <ProductPicker products={results.elasticity.products} loadHistory={demo ? demo.loadHistory : loadHistory} ask={demo ? null : ask} />}
+
+      {(insight || results.elasticity || results.forecast || results.inventory) && (
+        <details className="mt-8 rounded-2xl border border-stone-200 p-4">
+          <summary className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-2 font-semibold text-stone-900 ${focusRing}`}>
+            All the details
+          </summary>
+          {!demo && insight && <Summary insight={insight} />}
+          {results.elasticity && <ElasticityTable result={results.elasticity} />}
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            {results.forecast && <ForecastTile forecast={results.forecast} />}
+            {results.inventory && <InventoryList inventory={results.inventory} />}
+          </div>
+        </details>
+      )}
     </section>
   )
 }
@@ -545,18 +583,10 @@ function EngineSummary({ engine }: { engine: EngineResult }) {
   )
 }
 
-function ElasticityTable({
-  result,
-  loadHistory,
-}: {
-  result: ElasticityResult
-  loadHistory: (product: string) => Promise<HistoryRow[]>
-}) {
-  const [all, setAll] = useState(false)
-  const shown = all ? result.products : result.products.slice(0, 6)
+function ElasticityTable({ result }: { result: ElasticityResult }) {
   const { pooled } = result
   return (
-    <div className="mt-6">
+    <div className="mt-4">
       {pooled && (
         <p className="mb-4 max-w-3xl leading-relaxed text-stone-700">
           Across {pooled.products} products, elasticity is{' '}
@@ -565,16 +595,6 @@ function ElasticityTable({
         </p>
       )}
       {result.engine && <EngineSummary engine={result.engine} />}
-      <ProductCards products={shown} loadHistory={loadHistory} />
-      {result.products.length > 6 && (
-        <button
-          type="button"
-          onClick={() => setAll(!all)}
-          className={`mt-4 min-h-11 rounded-full px-4 text-sm font-semibold text-stone-700 hover:bg-stone-100 ${focusRing}`}
-        >
-          {all ? 'Show fewer' : `Show all ${result.products.length} products`}
-        </button>
-      )}
       <p className="mt-3 max-w-3xl text-sm text-stone-600">{result.caveat}</p>
     </div>
   )
