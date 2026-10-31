@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { engineConfigured, estimateWithEngine, interval90, parseEngineResult, parsePriorEstimate, toObservations } from './engine'
+import {
+  engineConfigured,
+  estimateWithEngine,
+  interval90,
+  parseEngineResult,
+  parseEventStudy,
+  parseIdentification,
+  parsePriorEstimate,
+  readEvidence,
+  toObservations,
+  type EngineResult,
+} from './engine'
 
 const estimate = {
   value: -1.2,
@@ -152,5 +163,71 @@ describe('prior fields', () => {
     const bodies = fetchFn.mock.calls.map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string))
     expect(bodies[0].business.price_point).toBe('budget')
     expect('price_point' in bodies[1].business).toBe(false)
+  })
+})
+
+const eventStudyReply = {
+  value: -1.02, std_error: 0.3,
+  intervals: [{ level: 0.9, lower: -1.6, upper: -0.45 }],
+  n_events: 74, n_events_used: 31, displayable: true, display_reason: null, reasons: [], warnings: [],
+}
+const identificationReply = {
+  tier: 4, tier_name: 'Before-and-after price changes',
+  why: ['We measured how sales moved after 31 lasting price changes on 16 products.'],
+  what_would_raise_it: ['A planned price test would give stronger evidence.'],
+  caps: [], sensitivity: { headline: 'A modest hidden influence could change the picture.' },
+}
+const withEvidence = { ...reply, event_study: eventStudyReply, identification: identificationReply }
+
+describe('event study and evidence rating', () => {
+  const parse = (o: unknown) => parseEngineResult(o) as EngineResult
+
+  it('parses them and still accepts an older engine reply without them', () => {
+    const r = parse(withEvidence)
+    expect(r.event_study?.n_events_used).toBe(31)
+    expect(r.identification?.sensitivity_headline).toContain('hidden influence')
+    expect(parse(reply).event_study).toBeNull()
+    expect(parse(reply).identification).toBeNull()
+  })
+
+  it('drops a malformed optional block without rejecting the reply', () => {
+    const r = parse({ ...withEvidence, event_study: 'nope', identification: { tier: 9, tier_name: 'x' } })
+    expect(r.status).toBe('ok')
+    expect(r.event_study).toBeNull()
+    expect(r.identification).toBeNull()
+    expect(parseIdentification({ ...identificationReply, tier: 3.5 })).toBeNull()
+  })
+
+  it('fails closed: a missing displayable flag means the number is not shown', () => {
+    expect(parseEventStudy({ ...eventStudyReply, displayable: undefined })!.displayable).toBe(false)
+  })
+
+  it('shows the before-and-after number at tier 4 when displayable', () => {
+    const ev = readEvidence(parse(withEvidence))
+    expect(ev.measured).toMatchObject({ value: -1.02, low: -1.6, high: -0.45 })
+    expect(ev.measured?.sentence).toContain('10% price rise')
+    expect(ev.rating).toMatchObject({ tier: 4, name: 'Before-and-after price changes' })
+  })
+
+  it('never shows a number at tiers 6 and 7, but still explains the rating', () => {
+    for (const tier of [6, 7]) {
+      const ev = readEvidence(parse({ ...withEvidence, identification: { ...identificationReply, tier } }))
+      expect(ev.measured).toBeNull()
+      expect(ev.rating?.tier).toBe(tier)
+      expect(ev.rating?.steps.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('shows no number when not displayable, when there is no value, or when it was not rated', () => {
+    expect(readEvidence(parse({ ...withEvidence, event_study: { ...eventStudyReply, displayable: false } })).measured).toBeNull()
+    expect(readEvidence(parse({ ...withEvidence, event_study: { ...eventStudyReply, value: null } })).measured).toBeNull()
+    expect(readEvidence(parse({ ...reply, event_study: eventStudyReply })).measured).toBeNull()
+  })
+
+  it('passes on why a number is missing', () => {
+    const noValue = { ...eventStudyReply, value: null, reasons: [{ code: 'no_usable_events', message: 'No price change had enough days around it.' }] }
+    const ev = readEvidence(parse({ ...withEvidence, event_study: noValue, identification: { ...identificationReply, tier: 7 } }))
+    expect(ev.measured).toBeNull()
+    expect(ev.missing).toEqual(['No price change had enough days around it.'])
   })
 })
