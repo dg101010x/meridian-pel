@@ -4,6 +4,7 @@
 // scope -- never its name, address or coordinates.
 
 import type { SalesRow } from './data/intake'
+import { describe } from './stats/elasticity'
 
 export type EngineInterval = { level: number; lower: number; upper: number }
 export type EngineEstimate = {
@@ -41,6 +42,29 @@ export type PriorEstimate = {
   method: string
   identification_tier: number
 }
+/** The shop-wide before-and-after measurement around lasting price changes. `value` is null when none could be made. */
+export type EngineEventStudy = {
+  value: number | null
+  std_error: number | null
+  intervals: EngineInterval[]
+  n_events: number
+  n_events_used: number
+  displayable: boolean
+  display_reason: string | null
+  reasons: EngineReason[]
+  warnings: EngineReason[]
+}
+
+/** How far the event study can be trusted: tier 1 (planned price test) to 7 (nothing measured). */
+export type EngineIdentification = {
+  tier: number
+  tier_name: string
+  why: string[]
+  what_would_raise_it: string[]
+  caps: string[]
+  sensitivity_headline: string | null
+}
+
 export type EngineStatus = 'ok' | 'insufficient_data' | 'no_price_variation'
 
 /** The subset of the engine's estimate response the app stores and shows. */
@@ -52,6 +76,9 @@ export type EngineResult = {
   /** Present when the engine's prior step ran; absent on older engine versions. */
   prior_adjusted: PriorEstimate | null
   prior_only: PriorEstimate | null
+  /** Added by newer engine versions; null on older ones and on stored older results. */
+  event_study?: EngineEventStudy | null
+  identification?: EngineIdentification | null
   products: {
     product_id: string
     status: EngineStatus
@@ -129,6 +156,46 @@ export function parsePriorEstimate(x: unknown): PriorEstimate | null {
   }
 }
 
+const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+const finiteOrNull = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null)
+const stringList = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : [])
+const reasonList = (x: unknown): EngineReason[] =>
+  Array.isArray(x) ? x.filter((r) => isObject(r) && typeof r.code === 'string' && typeof r.message === 'string') : []
+
+/** A malformed optional block becomes null and never rejects the reply. A missing `displayable` means not shown. */
+export function parseEventStudy(x: unknown): EngineEventStudy | null {
+  if (!isObject(x)) return null
+  return {
+    value: finiteOrNull(x.value),
+    std_error: finiteOrNull(x.std_error),
+    intervals: Array.isArray(x.intervals)
+      ? x.intervals.filter(
+          (i): i is EngineInterval => isObject(i) && finite(i.level) && finite(i.lower) && finite(i.upper),
+        )
+      : [],
+    n_events: finiteOrNull(x.n_events) ?? 0,
+    n_events_used: finiteOrNull(x.n_events_used) ?? 0,
+    displayable: x.displayable === true,
+    display_reason: typeof x.display_reason === 'string' ? x.display_reason : null,
+    reasons: reasonList(x.reasons),
+    warnings: reasonList(x.warnings),
+  }
+}
+
+export function parseIdentification(x: unknown): EngineIdentification | null {
+  if (!isObject(x)) return null
+  const tier = finiteOrNull(x.tier)
+  if (tier === null || !Number.isInteger(tier) || tier < 1 || tier > 7 || typeof x.tier_name !== 'string') return null
+  return {
+    tier,
+    tier_name: x.tier_name,
+    why: stringList(x.why),
+    what_would_raise_it: stringList(x.what_would_raise_it),
+    caps: stringList(x.caps),
+    sensitivity_headline: isObject(x.sensitivity) && typeof x.sensitivity.headline === 'string' ? x.sensitivity.headline : null,
+  }
+}
+
 /** Keeps only fields the app relies on, and rejects a reply that does not look like the contract. */
 export function parseEngineResult(body: unknown): EngineResult | null {
   const b = body as Partial<EngineResult> | null
@@ -144,6 +211,8 @@ export function parseEngineResult(body: unknown): EngineResult | null {
     business_estimate: b.business_estimate ?? null,
     prior_adjusted: parsePriorEstimate(b.prior_adjusted),
     prior_only: parsePriorEstimate(b.prior_only),
+    event_study: parseEventStudy((body as Record<string, unknown>).event_study),
+    identification: parseIdentification((body as Record<string, unknown>).identification),
     products: Array.isArray(b.products)
       ? b.products
           .filter((p) => p && typeof p.product_id === 'string' && STATUSES.includes(p.status))
@@ -191,4 +260,34 @@ export async function estimateWithEngine(
 
 export function interval90(e: EngineEstimate): EngineInterval | null {
   return e.intervals.find((i) => Math.abs(i.level - 0.9) < 1e-9) ?? e.intervals[0] ?? null
+}
+
+// ---------------------------------------------------------------------------------------------------
+// The before-and-after measurement and how far to trust it. Pure, so the rules are tested without rendering.
+
+/** Highest evidence tier (lowest number is best) at which a number may be called measured for this business. */
+export const MEASURED_TIER_LIMIT = 5
+
+export type EngineEvidence = {
+  /** Only at evidence tiers 1 to 5 and when the engine marks the number displayable. */
+  measured: { value: number; sentence: string; low: number | null; high: number | null } | null
+  /** Present whenever the engine rated the before-and-after check, including when it gave no number. */
+  rating: { tier: number; name: string; why: string[]; steps: string[]; sensitivity: string | null } | null
+  /** Why a number is missing, when the engine said so. */
+  missing: string[]
+}
+
+export function readEvidence(engine: EngineResult): EngineEvidence {
+  const es = engine.event_study ?? null
+  const id = engine.identification ?? null
+  const rating = id
+    ? { tier: id.tier, name: id.tier_name, why: id.why, steps: id.what_would_raise_it, sensitivity: id.sensitivity_headline }
+    : null
+  let measured: EngineEvidence['measured'] = null
+  if (es && id && id.tier <= MEASURED_TIER_LIMIT && es.displayable && es.value !== null) {
+    const iv = es.intervals.find((i) => Math.abs(i.level - 0.9) < 1e-9) ?? es.intervals[0]
+    measured = { value: es.value, sentence: describe(es.value), low: iv?.lower ?? null, high: iv?.upper ?? null }
+  }
+  const missing = measured || !es ? [] : es.reasons.map((r) => r.message)
+  return { measured, rating, missing }
 }

@@ -19,7 +19,7 @@ import {
 } from '@/lib/data/intake'
 import type { DataResults } from '@/lib/insights/data'
 import { describe, type ElasticityResult } from '@/lib/stats/elasticity'
-import { interval90, type EngineResult } from '@/lib/engine'
+import { interval90, readEvidence, type EngineResult } from '@/lib/engine'
 import type { Forecast } from '@/lib/stats/forecast'
 import type { InventoryResult, StockFlag } from '@/lib/stats/inventory'
 import { supabase } from '@/lib/supabase'
@@ -441,6 +441,7 @@ const range90 = (iv: Interval) => (iv ? ` (likely ${iv.lower.toFixed(2)} to ${iv
 
 function EngineSummary({ engine }: { engine: EngineResult }) {
   const e = engine.business_estimate
+  const evidence = readEvidence(engine)
   const combined = engine.prior_adjusted
   // A benchmark is never presented as a measurement of this business.
   const benchmark = engine.prior_only ?? (combined?.is_benchmark ? combined : null)
@@ -448,15 +449,68 @@ function EngineSummary({ engine }: { engine: EngineResult }) {
   return (
     <div className="mb-4 max-w-3xl rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm leading-relaxed text-stone-700">
       <p className="text-xs font-medium uppercase tracking-wider text-stone-500">Checked by the Meridian engine</p>
+      {evidence.rating && (
+        <div className="mt-2">
+          {evidence.measured ? (
+            <p>
+              <strong>Before and after your price changes:</strong> {evidence.measured.sentence} Elasticity{' '}
+              <strong>{evidence.measured.value.toFixed(2)}</strong>
+              {evidence.measured.low !== null && evidence.measured.high !== null
+                ? ` (likely ${evidence.measured.low.toFixed(2)} to ${evidence.measured.high.toFixed(2)})`
+                : ''}
+              .
+            </p>
+          ) : (
+            <p>
+              <strong>Before and after your price changes:</strong> not enough yet to give a number.
+            </p>
+          )}
+          <p className="mt-1">
+            Strength of evidence: <strong>{evidence.rating.name}</strong> ({evidence.rating.tier} on a scale of 1 to 7,
+            where 1 is a planned price test and 7 is nothing measured).
+          </p>
+          {(evidence.rating.why.length > 0 || evidence.rating.steps.length > 0) && (
+            <details className="mt-1">
+              <summary className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-1 font-semibold text-stone-800 ${focusRing}`}>
+                Why this rating, and how to strengthen it
+              </summary>
+              {evidence.rating.why.length > 0 && (
+                <ul className="ml-5 list-disc space-y-1">
+                  {evidence.rating.why.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              )}
+              {evidence.rating.steps.length > 0 && (
+                <>
+                  <p className="mt-2 font-semibold text-stone-800">To strengthen it</p>
+                  <ul className="ml-5 list-disc space-y-1">
+                    {evidence.rating.steps.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {evidence.rating.sensitivity && <p className="mt-2 text-stone-600">{evidence.rating.sensitivity}</p>}
+            </details>
+          )}
+        </div>
+      )}
       {engine.status === 'ok' && e ? (
-        <p className="mt-1">
-          After setting aside promotion and stockout days, elasticity across {e.n_products} products is{' '}
-          <strong>{e.value.toFixed(2)}</strong>
-          {range90(interval90(e))}.{e.identification_note ? ` ${e.identification_note}` : ''}
+        <p className="mt-2">
+          <strong>Interim estimate:</strong> after setting aside promotion and stockout days, elasticity across{' '}
+          {e.n_products} products is <strong>{e.value.toFixed(2)}</strong>
+          {range90(interval90(e))}. A first look from comparing sales with prices over time, not a controlled test.
+          {e.identification_note ? ` ${e.identification_note}` : ''}
         </p>
       ) : (
-        <p className="mt-1">The engine did not give a measured number for this file.</p>
+        <p className="mt-2">The engine did not give a measured number for this file.</p>
       )}
+      {evidence.missing.slice(0, 2).map((m) => (
+        <p key={m} className="mt-1 text-stone-600">
+          {m}
+        </p>
+      ))}
       {combined && !combined.is_benchmark && (
         <p className="mt-2">
           Combined with what similar businesses show: <strong>{combined.value.toFixed(2)}</strong>
