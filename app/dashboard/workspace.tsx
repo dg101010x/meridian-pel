@@ -28,6 +28,11 @@ import { estimateElasticities } from '@/lib/stats/elasticity'
 import { forecastDemand } from '@/lib/stats/forecast'
 import type { HistoryRow } from '@/lib/stats/price-history'
 import { ProductPicker, type Ask } from './picker'
+import { Inbox } from './inbox'
+import { PricePoints } from './price-points'
+import { Runway } from './runway'
+import { Tiles } from './tiles'
+import { parseView } from '@/lib/view'
 
 type Measured = { results: DataResults; insight: Insight | null; reports: Partial<Record<Kind, IntakeReport>> }
 
@@ -116,8 +121,20 @@ export function Workspace({ business, guidance }: { business: Business; guidance
     }
   }, [showDemo])
 
+  // The owner's view comes pre-written from the engine. Without it (older results, or a reply that does not
+  // match), the dashboard looks exactly as before.
+  const view = useMemo(() => parseView(measured.results.elasticity?.engine?.view), [measured.results.elasticity])
+
   return (
     <>
+      {view && (
+        <>
+          <Inbox view={view} />
+          <Tiles tiles={view.tiles} />
+          <PricePoints view={view} />
+          <Runway runway={view.runway} />
+        </>
+      )}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           {has ? (
