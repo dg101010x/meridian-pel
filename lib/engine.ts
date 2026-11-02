@@ -79,6 +79,8 @@ export type EngineResult = {
   /** Added by newer engine versions; null on older ones and on stored older results. */
   event_study?: EngineEventStudy | null
   identification?: EngineIdentification | null
+  /** The owner's view written by newer engine versions, stored as received. Read it with parseView (lib/view.ts). */
+  view?: unknown
   products: {
     product_id: string
     status: EngineStatus
@@ -213,6 +215,7 @@ export function parseEngineResult(body: unknown): EngineResult | null {
     prior_only: parsePriorEstimate(b.prior_only),
     event_study: parseEventStudy((body as Record<string, unknown>).event_study),
     identification: parseIdentification((body as Record<string, unknown>).identification),
+    ...((body as Record<string, unknown>).view === undefined ? {} : { view: (body as Record<string, unknown>).view }),
     products: Array.isArray(b.products)
       ? b.products
           .filter((p) => p && typeof p.product_id === 'string' && STATUSES.includes(p.status))

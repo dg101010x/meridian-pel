@@ -51,6 +51,11 @@ describe('parseEngineResult', () => {
     expect(interval90(r.business_estimate!)).toEqual({ level: 0.9, lower: -1.7, upper: -0.7 })
   })
 
+  it('keeps the owner view as received, and leaves it out when the engine sent none', () => {
+    expect('view' in parseEngineResult(reply)!).toBe(false)
+    expect(parseEngineResult({ ...reply, view: { schema_version: '1' } })!.view).toEqual({ schema_version: '1' })
+  })
+
   it('accepts an honest "not enough data" reply with no number', () => {
     const r = parseEngineResult({ ...reply, status: 'no_price_variation', business_estimate: null })
     expect(r?.business_estimate).toBeNull()
