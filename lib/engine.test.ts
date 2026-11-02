@@ -89,6 +89,7 @@ describe('estimateWithEngine', () => {
     const body = JSON.parse(init.body as string)
     expect(body.observations).toEqual(toObservations(rows))
     expect(Object.keys(body.business).sort()).toEqual(['business_id', 'competition_scope', 'country_code', 'industry'])
+    expect(body.options).toEqual({ include_view: true })
   })
 
   it('turns HTTP and network failures into a reason', async () => {

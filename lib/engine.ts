@@ -249,7 +249,7 @@ export async function estimateWithEngine(
     response = await fetchFn(`${url.replace(/\/+$/, '')}/api/v1/estimate`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ business, observations: toObservations(rows), options: {} }),
+      body: JSON.stringify({ business, observations: toObservations(rows), options: { include_view: true } }),
       signal: AbortSignal.timeout(timeoutMs),
       cache: 'no-store',
     })
