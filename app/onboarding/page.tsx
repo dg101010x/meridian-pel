@@ -1,7 +1,8 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { BrandLink, focusRing } from '@/app/_ui/brand'
 import { Icon } from '@/app/_ui/icons'
 import { countryList, guessCountryCode } from '@/lib/countries'
@@ -112,8 +113,27 @@ function formatAccuracy(metres: number): string {
   return `${Math.max(1, Math.round(metres))} metres`
 }
 
+// useSearchParams needs a Suspense boundary so the rest of the page can be prerendered.
 export default function OnboardingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-stone-50">
+          <p aria-live="polite" className="font-serif text-2xl text-stone-700">
+            Loading
+          </p>
+        </div>
+      }
+    >
+      <OnboardingForm />
+    </Suspense>
+  )
+}
+
+function OnboardingForm() {
   const router = useRouter()
+  // /onboarding?new=1 adds another business for someone who already has one.
+  const isNew = useSearchParams().get('new') === '1'
   const [ready, setReady] = useState(false)
   const [accessError, setAccessError] = useState<string | null>(null)
   const [step, setStep] = useState(0)
@@ -147,7 +167,7 @@ export default function OnboardingPage() {
       }
       const { data: existing } = await supabase.from('businesses').select('id').limit(1)
       if (cancelled) return
-      if (existing && existing.length > 0) {
+      if (!isNew && existing && existing.length > 0) {
         router.replace('/dashboard')
         return
       }
@@ -158,7 +178,7 @@ export default function OnboardingPage() {
     return () => {
       cancelled = true
     }
-  }, [router])
+  }, [router, isNew])
 
   useEffect(() => {
     if (!ready) return
@@ -254,7 +274,9 @@ export default function OnboardingPage() {
     setSaveError(null)
     const country = countries.find((c) => c.code === draft.countryCode)?.name ?? draft.countryCode
     const coords = onlineOnly ? null : draft.coords
-    const { error } = await supabase.from('businesses').insert({
+    const { data: created, error } = await supabase
+      .from('businesses')
+      .insert({
       name: draft.name.trim(),
       industry: draft.industry,
       city: draft.city.trim(),
@@ -278,12 +300,14 @@ export default function OnboardingPage() {
         cost_pressure: draft.cost_pressure,
       },
     })
+      .select('id')
+      .single()
     if (error) {
       setSaving(false)
       setSaveError(friendlySaveError(error.message))
       return
     }
-    router.replace('/dashboard')
+    router.replace(created?.id ? `/b/${created.id}/home` : '/dashboard')
   }
 
   async function signOut() {
@@ -310,13 +334,23 @@ export default function OnboardingPage() {
     <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
         <BrandLink />
-        <button
-          type="button"
-          onClick={signOut}
-          className={`min-h-11 rounded-full px-4 text-sm font-semibold text-stone-600 hover:bg-stone-200/60 hover:text-stone-900 ${focusRing}`}
-        >
-          Sign out
-        </button>
+        <div className="flex items-center gap-1">
+          {isNew && (
+            <Link
+              href="/dashboard"
+              className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-stone-600 hover:bg-stone-200/60 hover:text-stone-900 ${focusRing}`}
+            >
+              Cancel
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={signOut}
+            className={`min-h-11 rounded-full px-4 text-sm font-semibold text-stone-600 hover:bg-stone-200/60 hover:text-stone-900 ${focusRing}`}
+          >
+            Sign out
+          </button>
+        </div>
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-20 pt-4 sm:px-8 sm:pt-10">
