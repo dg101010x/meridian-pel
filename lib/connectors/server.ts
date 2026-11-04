@@ -8,7 +8,7 @@ import { isAllowed } from '../access'
 import { bearerToken, createUserClient } from '../supabase-server'
 import { connectorKey, decryptToken, encryptToken } from './crypto'
 import { SquareConnector, squareConfigFromEnv, type SquareConfig } from './square'
-import { loadConnection, updateConnection, type ConnectionSecrets } from './store'
+import { claimRefresh, loadConnection, updateConnection, type ConnectionSecrets } from './store'
 import { ConnectorError, NOT_SET_UP, type ConnectorTokens } from './types'
 
 export const CALLBACK_PATH = '/api/connect/square/callback'
@@ -111,13 +111,20 @@ export async function openSquare(
   }
   const bare = new SquareConnector({ config: setup.config, fetchFn })
   if (tokens.expiresAt && Date.parse(tokens.expiresAt) - now < REFRESH_WITHIN_MS) {
-    try {
-      tokens = await bare.refresh(tokens)
-      await updateConnection(admin, user, businessId, row.id, sealTokens(tokens, businessId, setup.key))
-    } catch (e) {
-      const message = e instanceof ConnectorError ? e.message : 'Square did not renew the connection. Connect Square again.'
-      await updateConnection(admin, user, businessId, row.id, { status: 'error', last_error: message })
-      return { status: 502, error: message }
+    // Only one request refreshes at a time. One that loses the claim carries on with the current token while it
+    // still works, and otherwise asks the owner to retry once the other request has saved the new one.
+    const claim = await claimRefresh(admin, user, businessId, row.id, new Date(now))
+    if (claim.ok && claim.value) {
+      try {
+        tokens = await bare.refresh(tokens)
+        await updateConnection(admin, user, businessId, row.id, { ...sealTokens(tokens, businessId, setup.key), refresh_locked_until: null })
+      } catch (e) {
+        const message = e instanceof ConnectorError ? e.message : 'Square did not renew the connection. Connect Square again.'
+        await updateConnection(admin, user, businessId, row.id, { status: 'error', last_error: message, refresh_locked_until: null })
+        return { status: 502, error: message }
+      }
+    } else if (Date.parse(tokens.expiresAt) <= now) {
+      return { status: 409, error: 'Square is renewing the connection. Try again in a minute.' }
     }
   }
   let timeZone = 'UTC'

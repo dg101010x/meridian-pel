@@ -132,8 +132,10 @@ export type SquareConnectorOptions = {
   config: SquareConfig
   session?: SquareSession
   fetchFn?: typeof fetch
-  /** Pages per fetchSales call; one Square page is up to `pageSize` orders. */
+  /** Orders per SearchOrders page. */
   pageSize?: number
+  /** Waits between retries after a 429; tests pass a no-op. */
+  sleep?: (ms: number) => Promise<void>
 }
 
 export class SquareConnector implements PosConnector {
@@ -141,12 +143,14 @@ export class SquareConnector implements PosConnector {
   private readonly base: string
   private readonly fetchFn: typeof fetch
   private readonly pageSize: number
+  private readonly sleep: (ms: number) => Promise<void>
   private readonly itemIdByVariation = new Map<string, { itemId: string; itemName: string; variationName: string }>()
 
   constructor(private readonly opts: SquareConnectorOptions) {
     this.base = squareBaseUrl(opts.config.env)
     this.fetchFn = opts.fetchFn ?? fetch
     this.pageSize = opts.pageSize ?? 500 // VERIFY: SearchOrders limit max is 1000 per page.
+    this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
   }
 
   // ----- OAuth ---------------------------------------------------------------------------------------
@@ -158,7 +162,7 @@ export class SquareConnector implements PosConnector {
       state,
       redirect_uri: this.opts.config.redirectUrl, // VERIFY: Square accepts redirect_uri on authorize when it matches the dashboard value.
     })
-    // VERIFY: session=false makes Square ask the seller to sign in again rather than reuse a browser session (production only).
+    // Research: production must send session=false. VERIFY: whether the sandbox rejects it, so it is left off there.
     if (this.opts.config.env === 'production') q.set('session', 'false')
     return `${this.base}/oauth2/authorize?${q.toString()}`
   }
@@ -346,43 +350,67 @@ export class SquareConnector implements PosConnector {
     return out
   }
 
-  /** Reads the full variation, changes only its price, and upserts the whole object. Retries once on a version conflict. */
+  /**
+   * Square's upsert replaces the whole object: a field left out is cleared and a variation left out is deleted.
+   * So we read the parent ITEM with all its variations, change only the target variation's price (and its
+   * override for this shop's location, if it has one), and send the full ITEM back with the current `version`
+   * on both the item and the variation. On a version conflict we read again and retry once.
+   */
   async setPrice({ externalVariationId, newPrice }: PriceWrite): Promise<PriceWriteResult> {
     if (!Number.isFinite(newPrice) || newPrice <= 0) return { ok: false, reason: 'The new price must be above zero.' }
+    const s = this.requireSession()
     for (let attempt = 0; attempt < 2; attempt++) {
-      let current: SqCatalogObject
+      let item: SqCatalogObject
       try {
-        const got = await this.api<{ object?: SqCatalogObject }>('GET', `/v2/catalog/object/${encodeURIComponent(externalVariationId)}`)
-        if (!got.object || got.object.type !== 'ITEM_VARIATION' || !got.object.item_variation_data) {
+        const v = await this.api<{ object?: SqCatalogObject }>('GET', `/v2/catalog/object/${encodeURIComponent(externalVariationId)}`)
+        const itemId = v.object?.type === 'ITEM_VARIATION' && !v.object.is_deleted ? v.object.item_variation_data?.item_id : undefined
+        if (!itemId) return { ok: false, reason: 'That product is no longer in your Square catalog.' }
+        const got = await this.api<{ object?: SqCatalogObject }>(
+          'GET',
+          `/v2/catalog/object/${encodeURIComponent(itemId)}?include_related_objects=true`,
+        )
+        if (!got.object || got.object.type !== 'ITEM' || !got.object.item_data) {
           return { ok: false, reason: 'That product is no longer in your Square catalog.' }
         }
-        current = got.object
+        item = got.object
       } catch (e) {
         return { ok: false, reason: plain(e, 'Square could not find that product.') }
       }
-      const data = current.item_variation_data!
-      const oldPrice = fromMinor(data.price_money)
-      // VERIFY: a variation with a location_overrides price for this location keeps showing that price at the till.
-      const currency = data.price_money?.currency ?? (await this.locationCurrency())
+      const variations = item.item_data!.variations ?? []
+      const target = variations.find((x) => x.id === externalVariationId)
+      if (!target?.item_variation_data) return { ok: false, reason: 'That product is no longer in your Square catalog.' }
+      const data = target.item_variation_data
+      const override = (data.location_overrides ?? []).find((o) => o.location_id === s.locationId && o.price_money)
+      const oldPrice = fromMinor(override?.price_money ?? data.price_money)
+      const currency = data.price_money?.currency ?? override?.price_money?.currency ?? (await this.locationCurrency())
       if (!currency) return { ok: false, reason: 'Square did not say which currency this product is priced in.' }
-      const object: SqCatalogObject = {
-        ...current, // full object incl. version, present_at_* and every variation field Square returned
+      const price = { amount: toMinor(newPrice, currency), currency }
+      const updated: SqCatalogObject = {
+        ...target, // keeps version, present_at_* and every field Square returned
         item_variation_data: {
-          ...data, // keeps track_inventory, sku, stockable, location_overrides and the rest unchanged
+          ...data, // keeps track_inventory, sku, stockable and the rest unchanged
           pricing_type: 'FIXED_PRICING',
-          price_money: { amount: toMinor(newPrice, currency), currency },
+          price_money: price,
+          ...(data.location_overrides
+            ? {
+                // VERIFY (unverified in research): a location override price hides a base-price change at that
+                // location, so the override for this shop's location gets the same new price. Others are untouched.
+                location_overrides: data.location_overrides.map((o) =>
+                  o.location_id === s.locationId && o.price_money ? { ...o, price_money: price } : o,
+                ),
+              }
+            : {}),
         },
       }
-      const res = await this.fetchFn(`${this.base}/v2/catalog/object`, {
-        method: 'POST',
-        headers: this.authHeaders(),
-        body: JSON.stringify({ idempotency_key: randomUUID(), object }),
-        cache: 'no-store',
-      })
-      if (res.ok) return { ok: true, oldPrice, newPrice: fromMinor(object.item_variation_data!.price_money) ?? newPrice }
+      const object: SqCatalogObject = {
+        ...item, // keeps the item's version and every other field
+        item_data: { ...item.item_data!, variations: variations.map((x) => (x.id === externalVariationId ? updated : x)) },
+      }
+      const res = await this.send('POST', '/v2/catalog/object', { idempotency_key: randomUUID(), object })
+      if (res.ok) return { ok: true, oldPrice, newPrice: fromMinor(price) ?? newPrice }
       const errors = await readErrors(res)
       // VERIFY: a stale version is answered with code VERSION_MISMATCH (HTTP 400 or 409).
-      if (errors.some((x) => x.code === 'VERSION_MISMATCH' || x.code === 'CONFLICT')) {
+      if (res.status === 409 || errors.some((x) => x.code === 'VERSION_MISMATCH' || x.code === 'CONFLICT')) {
         if (attempt === 0) continue
         return { ok: false, conflict: true, reason: 'The price was changed in Square at the same moment. Check it in Square and try again.' }
       }
@@ -416,18 +444,27 @@ export class SquareConnector implements PosConnector {
     return { ...this.versionHeaders(), Authorization: `Bearer ${accessToken ?? this.requireSession().accessToken}` }
   }
 
-  private async api<T>(method: 'GET' | 'POST', path: string, body?: unknown, accessToken?: string): Promise<T> {
-    let res: Response
-    try {
-      res = await this.fetchFn(`${this.base}${path}`, {
-        method,
-        headers: this.authHeaders(accessToken),
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        cache: 'no-store',
-      })
-    } catch {
-      throw new ConnectorError('Square could not be reached. Try again in a minute.')
+  /** One request, retried with backoff on 429 (Square publishes no limits and sends no rate-limit headers). */
+  private async send(method: 'GET' | 'POST', path: string, body?: unknown, accessToken?: string): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      let res: Response
+      try {
+        res = await this.fetchFn(`${this.base}${path}`, {
+          method,
+          headers: this.authHeaders(accessToken),
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          cache: 'no-store',
+        })
+      } catch {
+        throw new ConnectorError('Square could not be reached. Try again in a minute.')
+      }
+      if (res.status !== 429 || attempt >= 2) return res
+      await this.sleep(500 * 3 ** attempt + Math.random() * 250)
     }
+  }
+
+  private async api<T>(method: 'GET' | 'POST', path: string, body?: unknown, accessToken?: string): Promise<T> {
+    const res = await this.send(method, path, body, accessToken)
     if (!res.ok) throw await this.failure(res, 'Square did not answer as expected.')
     return (await res.json()) as T
   }

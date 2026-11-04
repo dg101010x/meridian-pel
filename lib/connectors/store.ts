@@ -30,11 +30,14 @@ export type ConnectionUpsert = {
   refresh_token_enc: string | null
   token_expires_at: string | null
   scopes: string[]
+  /** When the owner agreed to Meridian analysing this shop's sales for this shop only. Required. */
+  consented_at: string
+  consented_by: string
 }
 
 export type ConnectionPatch = Partial<
   Pick<ConnectionSecrets, 'access_token_enc' | 'refresh_token_enc' | 'token_expires_at' | 'status' | 'last_synced_at' | 'last_error'>
->
+> & { refresh_locked_until?: string | null }
 
 type Out<T> = { ok: true; value: T } | { ok: false; reason: string }
 
@@ -54,12 +57,15 @@ export async function saveConnection(admin: SupabaseClient | null, user: Supabas
   if (admin) {
     const { data, error } = await admin
       .from('pos_connections')
-      .upsert({ ...row, status: 'active', last_error: null }, { onConflict: 'business_id,provider' })
+      .upsert({ ...row, status: 'active', last_error: null, refresh_locked_until: null }, { onConflict: 'business_id,provider' })
       .select('id')
       .single<{ id: string }>()
     return data ? { ok: true, value: data.id } : { ok: false, reason: error?.message ?? 'upsert failed' }
   }
-  const out = await signedCall<{ id: string }>(user, 'connection_upsert', row)
+  // consented_by comes from auth.uid() inside the function.
+  const { consented_by: _by, ...fields } = row
+  void _by
+  const out = await signedCall<{ id: string }>(user, 'connection_upsert', fields)
   return out.ok ? { ok: true, value: out.value.id } : out
 }
 
@@ -94,6 +100,29 @@ export async function updateConnection(
   }
   const out = await signedCall<{ id: string }>(user, 'connection_update', { business_id: businessId, id, ...patch })
   return out.ok ? { ok: true, value: id } : out
+}
+
+/** Compare-and-set on refresh_locked_until, so two requests never refresh the same connection at once. */
+export async function claimRefresh(
+  admin: SupabaseClient | null,
+  user: SupabaseClient,
+  businessId: string,
+  id: string,
+  now: Date = new Date(),
+): Promise<Out<boolean>> {
+  if (admin) {
+    const nowIso = now.toISOString()
+    const { data, error } = await admin
+      .from('pos_connections')
+      .update({ refresh_locked_until: new Date(now.getTime() + 60_000).toISOString() })
+      .eq('id', id)
+      .eq('business_id', businessId)
+      .or(`refresh_locked_until.is.null,refresh_locked_until.lt.${nowIso}`)
+      .select('id')
+    return error ? { ok: false, reason: error.message } : { ok: true, value: (data ?? []).length > 0 }
+  }
+  const out = await signedCall<{ claimed: boolean }>(user, 'connection_claim_refresh', { business_id: businessId, id })
+  return out.ok ? { ok: true, value: out.value?.claimed === true } : out
 }
 
 export type PriceChangeCreate = {

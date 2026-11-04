@@ -1,13 +1,17 @@
 'use client'
 
+import { useCallback, useState } from 'react'
 import { Icon, type IconName } from '@/app/_ui/icons'
 import { UploadCard } from '@/app/dashboard/upload-card'
 import { useBusiness } from '../business-context'
 import { PageHeader } from '../page-header'
+import { SquareConnection } from './square-connection'
 import { UploadHistory } from './upload-history'
 
 export default function DataPage() {
   const { business, measured, onUploaded } = useBusiness()
+  const [squareOff, setSquareOff] = useState(false)
+  const onSquareUnavailable = useCallback(() => setSquareOff(true), [])
 
   return (
     <>
@@ -44,11 +48,19 @@ export default function DataPage() {
           Connections
         </h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-stone-600">
-          Today, data gets in by CSV file. Live connections to your till or shop are not built yet, so the two below are placeholders and cannot be connected.
+          {squareOff
+            ? 'Today, data gets in by CSV file. Live connections to your till or shop are not set up yet, so the cards marked soon cannot be connected.'
+            : 'Connect Square once and your item sales sync in by themselves. The others are coming soon; CSV files work for any till.'}
         </p>
         <ul role="list" className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {squareOff ? (
+            <Connection icon="grid" name="Square" status="soon" body="Sync sales from your Square point of sale." />
+          ) : (
+            <SquareConnection business={business} onUploaded={onUploaded} onUnavailable={onSquareUnavailable} />
+          )}
           <Connection icon="store" name="Shopify" status="soon" body="Sync orders and prices from your online store." />
-          <Connection icon="grid" name="Square" status="soon" body="Sync sales from your Square point of sale." />
+          <Connection icon="store" name="Clover" status="soon" body="Sync sales from your Clover point of sale." />
+          <Connection icon="layers" name="Stripe" status="soon" body="Sync payments and prices from Stripe." />
           <Connection icon="file" name="CSV upload" status="available" body="Available now. Use the upload cards above." />
         </ul>
       </section>

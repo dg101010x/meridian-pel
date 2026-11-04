@@ -19,6 +19,12 @@ create table public.pos_connections (
   status text not null default 'active' check (status in ('active','revoked','error')),
   last_synced_at timestamptz,
   last_error text check (last_error is null or char_length(last_error) <= 500),
+  -- When the owner ticked "Meridian may analyse this shop's sales to suggest prices for this shop only".
+  -- Square's developer terms restrict using its data for AI systems, so OAuth never starts without it.
+  consented_at timestamptz not null,
+  consented_by uuid references auth.users(id),
+  -- Serialises token refreshes: a request refreshes only after claiming this (compare-and-set below).
+  refresh_locked_until timestamptz,
   created_at timestamptz not null default now(),
   unique (business_id, provider)
 );
@@ -72,6 +78,7 @@ grant execute on function public.is_business_owner(uuid) to authenticated, servi
 -- `op`, `business_id`, `signed_at` and the op's fields. Returns jsonb.
 --   connection_upsert   owner only; stores encrypted tokens for (business, provider)
 --   connection_update   member; changes tokens, status, last_synced_at or last_error of one connection
+--   connection_claim_refresh member; claims the refresh lock for 60 seconds, returns {claimed: bool}
 --   connection_secrets  member; returns the encrypted tokens of one connection (useless without the app key)
 --   price_change_create owner only; writes a pending audit row
 --   price_change_finish member; marks a pending row applied or failed
@@ -110,12 +117,19 @@ begin
     if not public.is_business_owner(v_business) then
       raise exception 'only the owner can connect a till';
     end if;
+    if nullif(v->>'consented_at', '') is null then
+      raise exception 'consent is required';
+    end if;
     insert into public.pos_connections as c (business_id, provider, external_merchant_id, external_location_id,
-      access_token_enc, refresh_token_enc, token_expires_at, scopes, status, last_error)
+      access_token_enc, refresh_token_enc, token_expires_at, scopes, status, last_error, consented_at, consented_by)
     values (v_business, v->>'provider', v->>'external_merchant_id', v->>'external_location_id',
       v->>'access_token_enc', v->>'refresh_token_enc', nullif(v->>'token_expires_at', '')::timestamptz,
-      coalesce(array(select jsonb_array_elements_text(v->'scopes')), '{}'), 'active', null)
+      coalesce(array(select jsonb_array_elements_text(v->'scopes')), '{}'), 'active', null,
+      (v->>'consented_at')::timestamptz, auth.uid())
     on conflict (business_id, provider) do update set
+      consented_at = excluded.consented_at,
+      consented_by = excluded.consented_by,
+      refresh_locked_until = null,
       external_merchant_id = excluded.external_merchant_id,
       external_location_id = excluded.external_location_id,
       access_token_enc = excluded.access_token_enc,
@@ -139,13 +153,21 @@ begin
       token_expires_at = case when v ? 'token_expires_at' then nullif(v->>'token_expires_at', '')::timestamptz else token_expires_at end,
       status = case when v ? 'status' then v->>'status' else status end,
       last_synced_at = case when v ? 'last_synced_at' then nullif(v->>'last_synced_at', '')::timestamptz else last_synced_at end,
-      last_error = case when v ? 'last_error' then left(v->>'last_error', 500) else last_error end
+      last_error = case when v ? 'last_error' then left(v->>'last_error', 500) else last_error end,
+      refresh_locked_until = case when v ? 'refresh_locked_until' then nullif(v->>'refresh_locked_until', '')::timestamptz else refresh_locked_until end
     where id = (v->>'id')::uuid and business_id = v_business
     returning id into v_id;
     if v_id is null then
       raise exception 'connection not found';
     end if;
     return jsonb_build_object('id', v_id);
+
+  elsif v_op = 'connection_claim_refresh' then
+    update public.pos_connections set refresh_locked_until = now() + interval '60 seconds'
+    where id = (v->>'id')::uuid and business_id = v_business
+      and (refresh_locked_until is null or refresh_locked_until < now())
+    returning id into v_id;
+    return jsonb_build_object('claimed', v_id is not null);
 
   elsif v_op = 'connection_secrets' then
     select to_jsonb(c) into v_row from (

@@ -6,6 +6,8 @@ import type { PosConnector, SaleLine } from './types'
 
 export const FIRST_SYNC_DAYS = 365 // VERIFY: how far back Square lets SearchOrders read for a new connection.
 export const MAX_PAGES = 40
+/** The data_uploads filename that marks sales rows as coming from the Square sync, so a later sync may merge into them. */
+export const SYNC_FILENAME = 'Square sync'
 const OVERLAP_MS = 60 * 60 * 1000
 const DAY_MS = 24 * 3600 * 1000
 
