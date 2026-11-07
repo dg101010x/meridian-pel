@@ -64,7 +64,9 @@ describe('connection card', () => {
     expect(html).toContain('Main St')
     expect(html).toContain('Connected on Nov 4, 2026')
     expect(html).toContain('Not synced yet')
-    expect(html).toContain('Sales sync comes next')
+    expect(html).not.toContain('Sales sync comes next')
+    expect(html).toContain('href="/connect/a"')
+    expect(html).toContain('>Open<')
     expect(html).toContain('>Disconnect<')
   })
   it('labels live connections and asks to confirm before disconnecting', () => {
