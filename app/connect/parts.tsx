@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { focusRing } from '@/app/_ui/brand'
 import { Icon } from '@/app/_ui/icons'
 import { CONSENT_TEXT, formatDate, statusText, type Banner, type ConnectionRow } from './copy'
@@ -68,11 +69,16 @@ export function ConnectionCard({
       <p className="text-sm text-stone-600">
         {row.last_sync_at ? `Last synced ${formatDate(row.last_sync_at)}` : 'Not synced yet'}
       </p>
-      <p className="mt-2 text-sm text-stone-500">Sales sync comes next.</p>
 
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Link
+          href={`/connect/${row.id}`}
+          className={`inline-flex min-h-11 items-center rounded-full bg-stone-900 px-5 text-sm font-semibold text-white hover:bg-stone-700 ${focusRing}`}
+        >
+          Open
+        </Link>
         {confirming ? (
-          <div role="group" aria-label="Confirm disconnect" className="rounded-xl bg-stone-50 p-4">
+          <div role="group" aria-label="Confirm disconnect" className="w-full rounded-xl bg-stone-50 p-4">
             <p className="text-sm text-stone-800">
               Disconnect this shop? This stops our access and deletes everything we stored for it.
             </p>

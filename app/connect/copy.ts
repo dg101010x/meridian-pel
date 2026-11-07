@@ -44,3 +44,38 @@ export function formatDate(iso: string): string {
   if (Number.isNaN(d.getTime())) return 'an unknown date'
   return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
+
+// ---- The shop page -------------------------------------------------------------------------------------
+
+export type ShopConnection = ConnectionRow & { sync_cursor: string | null }
+
+/** "Synced through Nov 3, 2026" from the sync cursor (a day), else the last sync time, else "Not synced yet". */
+export function freshnessText(c: Pick<ShopConnection, 'sync_cursor' | 'last_sync_at'>): string {
+  if (c.sync_cursor && /^\d{4}-\d{2}-\d{2}/.test(c.sync_cursor)) return `Synced through ${formatDate(c.sync_cursor)}`
+  if (c.last_sync_at) return `Last synced ${formatDate(c.last_sync_at)}`
+  return 'Not synced yet'
+}
+
+export const NOT_ENOUGH_DATA = 'We need about 8 weeks of sales to say anything. Check back once your shop has sold for a while.'
+
+export const ESTIMATE_PROBLEMS: Record<string, string> = {
+  not_enough_data: NOT_ENOUGH_DATA,
+  engine_not_configured: 'The price engine is not switched on for this app yet, so there are no price ideas to show.',
+  engine_failed: 'Your sales were read, but the price engine did not answer. Try Sync now again in a moment.',
+}
+
+export function estimateProblem(reason: string | undefined): string {
+  return (reason && ESTIMATE_PROBLEMS[reason]) || ESTIMATE_PROBLEMS.engine_failed
+}
+
+export const EMPTY_STATE = 'Sync your sales to see price ideas'
+
+export type SyncState =
+  | { phase: 'idle' }
+  | { phase: 'running'; through: string | null }
+  | { phase: 'reconnect' }
+  | { phase: 'error'; message: string }
+
+export function progressText(through: string | null): string {
+  return through ? `Reading sales through ${formatDate(through)}...` : 'Reading your sales...'
+}

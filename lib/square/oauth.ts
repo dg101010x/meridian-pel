@@ -1,5 +1,5 @@
 import { SQUARE_SCOPES, squareConfig, type SquareEnv } from './config'
-import { SquareError, parseSquareErrors, squareFetch } from './client'
+import { SquareError, parseSquareErrors, squareFetch, type SquareFetchOpts } from './client'
 
 export type OAuthTokens = {
   accessToken: string
@@ -111,15 +111,17 @@ export async function revokeToken(env: SquareEnv, accessToken: string, fetchFn: 
   )
 }
 
-export type SquareLocation = { id: string; name: string; status: string; currency: string; businessName?: string }
+export type SquareLocation = { id: string; name: string; status: string; currency: string; businessName?: string; timezone?: string }
 
-export async function listLocations(env: SquareEnv, accessToken: string): Promise<SquareLocation[]> {
-  const res = await squareFetch<{ locations?: Record<string, unknown>[] }>(env, accessToken, '/v2/locations')
+export async function listLocations(env: SquareEnv, accessToken: string, opts?: SquareFetchOpts): Promise<SquareLocation[]> {
+  const res = await squareFetch<{ locations?: Record<string, unknown>[] }>(env, accessToken, '/v2/locations', {}, opts)
   return (res.locations ?? []).map((l) => ({
     id: String(l.id),
     name: String(l.name ?? ''),
     status: String(l.status ?? ''),
     currency: String(l.currency ?? ''),
     ...(typeof l.business_name === 'string' ? { businessName: l.business_name } : {}),
+    // UNVERIFIED: Location.timezone is assumed to be an IANA zone name (e.g. America/Los_Angeles).
+    ...(typeof l.timezone === 'string' && l.timezone ? { timezone: l.timezone } : {}),
   }))
 }
