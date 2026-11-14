@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { measuredView } from '@/lib/__fixtures__/view'
-import { APPROVE_LABEL, APPROVE_NOTE } from './_components/price-card'
+import { APPROVE_LABEL, APPROVE_NOTE, type Approve } from './_components/price-card'
 import { ShopHeader, ShopResults, SyncPanel } from './_components/shop-body'
 import { NOT_ENOUGH_DATA, estimateProblem, freshnessText, progressText, type ShopConnection, type SyncState } from './copy'
 
@@ -107,5 +107,24 @@ describe('shop results', () => {
     const buttons = out.match(/<button[^>]*>/g) ?? []
     expect(buttons.length).toBeGreaterThan(0)
     expect(buttons.every((b) => b.includes('disabled=""'))).toBe(true)
+  })
+})
+
+describe('shop results with write-back on', () => {
+  const approve: Approve = async () => ({ ok: true, already: false })
+  const out = html(createElement(ShopResults, { view: measuredView, note: null, approve }))
+
+  it('offers Approve with the new price on change and test ideas, not the disabled placeholder', () => {
+    expect(out).toContain('Approve: set 15.23 in Square')
+    expect(out).toContain('Approve: set 9.45 in Square')
+    expect(out).not.toContain(APPROVE_LABEL)
+    expect(out).not.toContain(APPROVE_NOTE)
+  })
+
+  it('offers nothing on a guarded idea and a disabled Approve on one below the floor', () => {
+    const buttons = out.match(/<button[^>]*>[^<]*<\/button>/g) ?? []
+    expect(buttons.filter((b) => b.includes('Approve:'))).toHaveLength(3)
+    const soap = buttons.find((b) => b.includes('set 2.10'))
+    expect(soap).toContain('disabled=""')
   })
 })

@@ -8,6 +8,7 @@ import { checkAccess } from '@/lib/access'
 import { supabase } from '@/lib/supabase'
 import { parseView } from '@/lib/view'
 import { ShopHeader, ShopResults, SyncPanel } from './_components/shop-body'
+import type { Approve } from './_components/price-card'
 import { NOT_ENOUGH_DATA, estimateProblem, type ShopConnection, type SyncState } from './copy'
 
 type Guard = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready' }
@@ -29,6 +30,7 @@ export default function Shop() {
   const [stored, setStored] = useState<Stored | null>(null)
   const [sync, setSync] = useState<SyncState>({ phase: 'idle' })
   const [estimateReason, setEstimateReason] = useState<string | null>(null)
+  const [writeback, setWriteback] = useState(false)
 
   const load = useCallback(async () => {
     if (!connectionId) return
@@ -72,6 +74,9 @@ export default function Shop() {
       }
       setGuard({ status: 'ready' })
       await load()
+      const wb = await fetch('/api/square/price-changes', { cache: 'no-store' }).catch(() => null)
+      const wbBody = wb?.ok ? ((await wb.json().catch(() => ({}))) as { enabled?: boolean }) : {}
+      if (!cancelled) setWriteback(wbBody.enabled === true)
     })()
     return () => {
       cancelled = true
@@ -130,6 +135,27 @@ export default function Shop() {
     }
   }
 
+  const approve: Approve = async (recId) => {
+    const token = await bearer()
+    if (!token) {
+      router.replace('/login')
+      return { ok: false, message: 'Sign in again to continue.' }
+    }
+    // Pressing "Yes, change it" on the card is the owner's confirmation that Meridian may write to Square.
+    const res = await fetch('/api/square/price-changes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ connectionId, recId, confirm: true }),
+    })
+    const body = (await res.json().catch(() => ({}))) as { error?: string; reason?: string; already?: boolean }
+    if (res.ok) {
+      await load()
+      return { ok: true, already: body.already === true }
+    }
+    if (body.reason === 'reconnect') return { ok: false, message: 'This connection needs to be reconnected before prices can change.' }
+    return { ok: false, message: body.error ?? 'The price was not changed. Try again in a moment.' }
+  }
+
   const view = useMemo(() => parseView(stored?.payload?.view), [stored])
   const note = useMemo(() => {
     if (estimateReason) return estimateProblem(estimateReason)
@@ -175,7 +201,7 @@ export default function Shop() {
           <>
             <ShopHeader connection={connection} />
             <SyncPanel connection={connection} sync={sync} onSync={syncNow} />
-            <ShopResults view={view} note={note} />
+            <ShopResults view={view} note={note} approve={writeback && connection.status === 'active' ? approve : undefined} />
           </>
         )}
       </main>

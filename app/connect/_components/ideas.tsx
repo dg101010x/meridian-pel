@@ -1,12 +1,12 @@
 import { focusRing } from '@/app/_ui/brand'
 import type { ViewPayload } from '@/lib/view'
-import { PriceCard } from './price-card'
+import { PriceCard, type Approve } from './price-card'
 
 const SHOWN = 3
 const SUMMARY = `inline-flex min-h-11 cursor-pointer items-center rounded-full px-2 font-semibold text-stone-900 ${focusRing}`
 
-/** The summary line, the first few ideas, and the rest tucked away. Read-only. */
-export function Ideas({ view }: { view: ViewPayload }) {
+/** The summary line, the first few ideas, and the rest tucked away. Held ideas never get an Approve. */
+export function Ideas({ view, approve }: { view: ViewPayload; approve?: Approve }) {
   const rest = view.inbox.slice(SHOWN)
   return (
     <section aria-labelledby="ideas-heading" className="mb-10">
@@ -18,7 +18,7 @@ export function Ideas({ view }: { view: ViewPayload }) {
       {view.inbox.length > 0 && (
         <ul role="list" className="mt-6 space-y-4">
           {view.inbox.slice(0, SHOWN).map((r) => (
-            <PriceCard key={r.id} rec={r} />
+            <PriceCard key={r.id} rec={r} approve={approve} />
           ))}
         </ul>
       )}
@@ -30,7 +30,7 @@ export function Ideas({ view }: { view: ViewPayload }) {
           </summary>
           <ul role="list" className="mt-3 space-y-4">
             {rest.map((r) => (
-              <PriceCard key={r.id} rec={r} />
+              <PriceCard key={r.id} rec={r} approve={approve} />
             ))}
           </ul>
         </details>

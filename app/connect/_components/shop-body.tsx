@@ -8,6 +8,7 @@ import type { ViewPayload } from '@/lib/view'
 import { EMPTY_STATE, freshnessText, progressText, statusText, type ShopConnection, type SyncState } from '../copy'
 import { EnvBadge } from '../parts'
 import { Ideas } from './ideas'
+import type { Approve } from './price-card'
 
 export function ShopHeader({ connection }: { connection: ShopConnection }) {
   return (
@@ -86,7 +87,7 @@ export function SyncPanel({
 }
 
 /** The owner view when there is one, otherwise a calm empty state or the engine's plain-English status. */
-export function ShopResults({ view, note }: { view: ViewPayload | null; note: string | null }) {
+export function ShopResults({ view, note, approve }: { view: ViewPayload | null; note: string | null; approve?: Approve }) {
   return (
     <>
       {note && (
@@ -96,7 +97,7 @@ export function ShopResults({ view, note }: { view: ViewPayload | null; note: st
       )}
       {view ? (
         <>
-          <Ideas view={view} />
+          <Ideas view={view} approve={approve} />
           <Tiles tiles={view.tiles} />
           <PricePoints view={view} />
           <Runway runway={view.runway} />
