@@ -76,14 +76,14 @@ function fakeDb(seed: Record<string, Row[]>) {
 const CONN = { id: 'c1', owner_id: 'u1', env: 'sandbox', status: 'active', currency: 'USD', writeback_confirmed_at: '2026-11-01T00:00:00Z' }
 const NOW = new Date('2026-11-14T12:00:00Z')
 
-function setup(over: { conn?: Partial<typeof CONN>; catalogCents?: number; keys?: Record<string, string> } = {}) {
+function setup(over: { conn?: Partial<typeof CONN>; catalogCents?: number; keys?: Record<string, string>; computedAt?: string } = {}) {
   const connection = { ...CONN, ...over.conn }
   m.getValidAccessToken.mockResolvedValue({ accessToken: 'tok', connection })
   return fakeDb({
     sq_connections: [connection],
     sq_results: [
-      { id: 'r-old', connection_id: 'c1', computed_at: '2026-11-01', payload: { view: { ...measuredView, inbox: [] } } },
-      { id: 'r1', connection_id: 'c1', computed_at: '2026-11-14', payload: { view: measuredView, sq_product_keys: over.keys ?? { 'Olive Oil': 'V-oil', Coffee: 'V-coffee' } } },
+      { id: 'r-old', connection_id: 'c1', computed_at: '2026-11-01T00:00:00Z', payload: { view: { ...measuredView, inbox: [] } } },
+      { id: 'r1', connection_id: 'c1', computed_at: over.computedAt ?? '2026-11-14T06:00:00Z', payload: { view: measuredView, sq_product_keys: over.keys ?? { 'Olive Oil': 'V-oil', Coffee: 'V-coffee' } } },
     ],
     sq_catalog: [
       { connection_id: 'c1', variation_id: 'V-oil', item_id: 'I-oil', price_cents: over.catalogCents ?? 1450, currency: 'USD', version: 3 },
@@ -149,6 +149,11 @@ describe('approvePriceChange', () => {
   it('refuses a product it cannot map to the catalog, and a step bigger than the safety stop', async () => {
     expect(await approve(setup({ keys: {} }).db)).toEqual({ ok: false, reason: 'not_in_catalog' })
     expect(await approve(setup({ catalogCents: 1000 }).db)).toEqual({ ok: false, reason: 'step_too_large' })
+    expect(m.setVariationPrice).not.toHaveBeenCalled()
+  })
+
+  it('refuses ideas from a result more than a week old', async () => {
+    expect(await approve(setup({ computedAt: '2026-11-06T00:00:00Z' }).db)).toEqual({ ok: false, reason: 'result_too_old' })
     expect(m.setVariationPrice).not.toHaveBeenCalled()
   })
 
