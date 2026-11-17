@@ -2,25 +2,31 @@ import { randomBytes } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { decryptSecret } from './crypto'
-import { ReconnectRequired, deleteConnection, getValidAccessToken, logEvent, saveTokens, upsertConnection } from './server-db'
+import { ReconnectRequired, RefreshInProgress, deleteConnection, getValidAccessToken, logEvent, saveTokens, upsertConnection } from './server-db'
 
 type Row = Record<string, unknown>
 
 /** Minimal in-memory stand-in for the slice of the Supabase query builder that server-db uses. */
-function fakeDb(seed: Record<string, Row[]> = {}) {
+function fakeDb(seed: Record<string, Row[]> = {}, lockColumnMissing = false) {
   const tables: Record<string, Row[]> = { sq_connections: [], sq_tokens: [], sq_events: [], ...seed }
   const pk: Record<string, string[]> = { sq_connections: ['owner_id', 'env', 'merchant_id'], sq_tokens: ['connection_id'] }
   const db = {
     from(name: string) {
       const rows = tables[name]
-      let filter: [string, unknown] | null = null
+      const filters: ((r: Row) => boolean)[] = []
+      let returning = false
       let op: 'select' | 'update' | 'delete' | 'upsert' | 'insert' = 'select'
       let payload: Row = {}
       let result: Row | null = null
-      const matches = (r: Row) => !filter || r[filter[0]] === filter[1]
+      const matches = (r: Row) => filters.every((f) => f(r))
       const run = () => {
         if (op === 'select') return { data: rows.filter(matches), error: null }
-        if (op === 'update') { rows.filter(matches).forEach((r) => Object.assign(r, payload)); return { data: null, error: null } }
+        if (op === 'update') {
+          if (name === 'sq_tokens' && 'refresh_locked_until' in payload && lockColumnMissing) return { data: null, error: { message: 'column does not exist' } }
+          const hit = rows.filter(matches)
+          hit.forEach((r) => Object.assign(r, payload))
+          return { data: returning ? hit : null, error: null }
+        }
         if (op === 'delete') { tables[name] = rows.filter((r) => !matches(r)); return { data: null, error: null } }
         if (op === 'insert') { rows.push({ ...payload }); return { data: null, error: null } }
         const keys = pk[name]
@@ -29,8 +35,9 @@ function fakeDb(seed: Record<string, Row[]> = {}) {
         return { data: result, error: null }
       }
       const builder: Record<string, unknown> = {
-        select: () => builder,
-        eq: (c: string, v: unknown) => { filter = [c, v]; return builder },
+        select: () => { if (op !== 'select') returning = true; return builder },
+        eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return builder },
+        lt: (c: string, v: string) => { filters.push((r) => String(r[c] ?? '-infinity') < v); return builder },
         update: (p: Row) => { op = 'update'; payload = p; return builder },
         delete: () => { op = 'delete'; return builder },
         insert: (p: Row) => { op = 'insert'; payload = p; return builder },
@@ -148,5 +155,65 @@ describe('server-db', () => {
     expect(tables.sq_events).toEqual([{ connection_id: conn.id, kind: 'synced', detail: { n: 1 } }])
     await deleteConnection(db, conn.id)
     expect(tables.sq_connections).toHaveLength(0)
+  })
+})
+
+describe('refresh lock', () => {
+  const fresh = { access_token: 'plain-access-2', refresh_token: 'plain-refresh-2', expires_at: '2026-12-04T00:00:00Z', merchant_id: 'M1' }
+
+  it('takes the lock, refreshes once and releases it', async () => {
+    const { db, tables, conn } = await connected(day)
+    const fetchFn = tokenResponse(200, fresh)
+    const out = await getValidAccessToken(db, conn.id, { now: NOW, fetchFn })
+    expect(out.accessToken).toBe('plain-access-2')
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+    expect(tables.sq_tokens[0].refresh_locked_until).toBe('-infinity')
+  })
+
+  it('waits for another request that holds the lock and uses its new token instead of refreshing', async () => {
+    const { db, tables, conn } = await connected(day)
+    tables.sq_tokens[0].refresh_locked_until = new Date(NOW.getTime() + 20_000).toISOString()
+    const fetchFn = tokenResponse(200, fresh)
+    let waits = 0
+    const sleep = async () => {
+      waits++
+      if (waits === 2) {
+        // the other request finishes its refresh
+        await saveTokens(db, conn.id, { accessToken: 'plain-access-other', refreshToken: 'plain-refresh-other', expiresAt: new Date(NOW.getTime() + 30 * day), scopes: [] })
+        tables.sq_tokens[0].updated_at = 'later'
+      }
+    }
+    const out = await getValidAccessToken(db, conn.id, { now: NOW, fetchFn, sleep })
+    expect(out.accessToken).toBe('plain-access-other')
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  it('gives up with RefreshInProgress if the other request never finishes', async () => {
+    const { db, tables, conn } = await connected(day)
+    tables.sq_tokens[0].refresh_locked_until = new Date(NOW.getTime() + 20_000).toISOString()
+    const fetchFn = tokenResponse(200, fresh)
+    await expect(getValidAccessToken(db, conn.id, { now: NOW, fetchFn, sleep: async () => {} })).rejects.toBeInstanceOf(RefreshInProgress)
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  it('takes over a lock that has expired', async () => {
+    const { db, tables, conn } = await connected(day)
+    tables.sq_tokens[0].refresh_locked_until = new Date(NOW.getTime() - 1000).toISOString()
+    const fetchFn = tokenResponse(200, fresh)
+    expect((await getValidAccessToken(db, conn.id, { now: NOW, fetchFn })).accessToken).toBe('plain-access-2')
+  })
+
+  it('releases the lock when the refresh is rejected', async () => {
+    const { db, tables, conn } = await connected(day)
+    await expect(getValidAccessToken(db, conn.id, { now: NOW, fetchFn: tokenResponse(401, { error: 'invalid_grant' }) })).rejects.toBeInstanceOf(ReconnectRequired)
+    expect(tables.sq_tokens[0].refresh_locked_until).toBe('-infinity')
+  })
+
+  it('still refreshes, unlocked, before the lock migration is applied', async () => {
+    const f = fakeDb({}, true)
+    const conn = await upsertConnection(f.db, { ownerId: 'u1', env: 'sandbox', merchantId: 'M1', locationId: 'L1', locationName: 'Main', currency: 'USD' })
+    await saveTokens(f.db, conn.id, { accessToken: 'plain-access-1', refreshToken: 'plain-refresh-1', expiresAt: new Date(NOW.getTime() + day), scopes: [] })
+    const fetchFn = tokenResponse(200, fresh)
+    expect((await getValidAccessToken(f.db, conn.id, { now: NOW, fetchFn })).accessToken).toBe('plain-access-2')
   })
 })

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { focusRing } from '@/app/_ui/brand'
 import { BADGE_CLASS, TONE } from '@/app/dashboard/tone'
 import { safetyLine, type MarginBounds, type Money, type Recommendation } from '@/lib/view'
@@ -6,11 +6,18 @@ import { safetyLine, type MarginBounds, type Money, type Recommendation } from '
 export const APPROVE_LABEL = 'Approve (coming next)'
 export const APPROVE_NOTE = 'Nothing is changed in Square. Approving prices comes in the next step.'
 
+export const CONFIRM_TEXT = 'Meridian will change this price in your Square catalog. You can change it back in Square at any time.'
+
+export type ApproveResult = { ok: true; already: boolean } | { ok: false; message: string }
+/** Sends the owner's approval of one idea to the server. Absent while write-back is switched off. */
+export type Approve = (recId: string) => Promise<ApproveResult>
+
 /**
- * One price idea, read-only. Copied from the demo card so the demo stays untouched: the primary action here
- * is a disabled Approve, because this step only reads from Square and never writes to it.
+ * One price idea. Copied from the demo card so the demo stays untouched. Without `approve` (write-back switched
+ * off) the primary action is a disabled Approve and nothing changes in Square. With it, Approve asks for a
+ * confirmation that shows the old and new price, then writes the price to Square.
  */
-export function PriceCard({ rec }: { rec: Recommendation }) {
+export function PriceCard({ rec, approve }: { rec: Recommendation; approve?: Approve }) {
   const headingId = useId()
   const noteId = useId()
   const { guard, bounds } = rec
@@ -66,7 +73,9 @@ export function PriceCard({ rec }: { rec: Recommendation }) {
           </details>
         )}
 
-        {showButton && (
+        {showButton && approve && rec.kind !== 'hold' && !guard && <ApproveFlow rec={rec} approve={approve} />}
+
+        {showButton && !approve && (
           <div className="mt-4">
             <button
               type="button"
@@ -83,6 +92,65 @@ export function PriceCard({ rec }: { rec: Recommendation }) {
         )}
       </article>
     </li>
+  )
+}
+
+type Phase = { step: 'idle' } | { step: 'confirm' } | { step: 'sending' } | { step: 'done' } | { step: 'error'; message: string }
+
+function ApproveFlow({ rec, approve }: { rec: Recommendation; approve: Approve }) {
+  const [phase, setPhase] = useState<Phase>({ step: 'idle' })
+  const from = rec.bounds.current_price.toFixed(2)
+  const to = rec.bounds.proposed_price.toFixed(2)
+  const blocked = rec.bounds.stays_above_floor === false
+
+  async function send() {
+    setPhase({ step: 'sending' })
+    try {
+      const r = await approve(rec.id)
+      setPhase(r.ok ? { step: 'done' } : { step: 'error', message: r.message })
+    } catch {
+      setPhase({ step: 'error', message: 'We could not reach the server. Check your connection and try again.' })
+    }
+  }
+
+  const primary = `inline-flex min-h-11 items-center rounded-full bg-stone-900 px-5 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-60 ${focusRing}`
+  const secondary = `inline-flex min-h-11 items-center rounded-full border border-stone-300 bg-white px-5 text-sm font-semibold text-stone-800 hover:bg-stone-100 ${focusRing}`
+
+  if (phase.step === 'done') {
+    return (
+      <p role="status" className="mt-4 rounded-2xl bg-green-50 p-4 text-sm font-semibold text-green-900">
+        Done. Square now charges {to} for {rec.product}.
+      </p>
+    )
+  }
+  return (
+    <div className="mt-4">
+      {phase.step === 'idle' || phase.step === 'error' ? (
+        <button type="button" disabled={blocked} onClick={() => setPhase({ step: 'confirm' })} className={primary}>
+          Approve: set {to} in Square
+        </button>
+      ) : (
+        <div className="rounded-2xl border border-stone-300 bg-white p-4">
+          <p className="font-semibold text-stone-900">
+            Change {rec.product} from {from} to {to}?
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-stone-700">{CONFIRM_TEXT}</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button type="button" onClick={send} disabled={phase.step === 'sending'} className={primary}>
+              {phase.step === 'sending' ? 'Changing' : 'Yes, change it'}
+            </button>
+            <button type="button" onClick={() => setPhase({ step: 'idle' })} disabled={phase.step === 'sending'} className={secondary}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {phase.step === 'error' && (
+        <p role="alert" className="mt-2 text-sm leading-relaxed text-orange-900">
+          {phase.message}
+        </p>
+      )}
+    </div>
   )
 }
 
