@@ -24,6 +24,7 @@ from .schema import Observation, adapter_for
 
 ROOT = Path(__file__).resolve().parents[2]
 YIELD_DROP_ALERT = 0.5
+LOG_PATH = ROOT / "data" / "collection.log"
 
 
 def read_raw(raw_dir: Path) -> tuple[pd.DataFrame, list[dict]]:
@@ -57,7 +58,8 @@ def yield_alerts(y: pd.DataFrame) -> list[str]:
             for s in y.columns if prev[s] > 0 and last[s] < YIELD_DROP_ALERT * prev[s]]
 
 
-def run(raw_dir: Path, out_dir: Path, fx: dict[str, float], today: pd.Timestamp) -> dict:
+def run(raw_dir: Path, out_dir: Path, fx: dict[str, float], today: pd.Timestamp,
+        log_path: Path = LOG_PATH) -> dict:
     df, unparseable = read_raw(raw_dir)
     if df.empty:
         return {"read": 0, "kept": 0, "rejected": len(unparseable), "alerts": []}
@@ -84,7 +86,8 @@ def run(raw_dir: Path, out_dir: Path, fx: dict[str, float], today: pd.Timestamp)
             f.write(json.dumps(rec) + "\n")
     stats = {"read": n_read, "valid": n_valid, "deduped": int(len(df) + low.sum()),
              "kept": len(df), "rejected": len(rejected) + len(unparseable), "alerts": alerts}
-    with open(ROOT / "data" / "collection.log", "a") as f:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(log_path, "a") as f:
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         for src, n in df.groupby("source").size().items():
             f.write(f"{stamp} source={src} rows={n}\n")

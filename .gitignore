@@ -35,3 +35,7 @@ node_modules/
 
 # Private estimation engine, fetched at build time by scripts/fetch-engine.mjs
 /engine/
+
+# All downloaded research data (raw and processed) stays local.
+research/data-collection/data/
+research/data-collection/.venv/

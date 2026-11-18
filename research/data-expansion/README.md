@@ -1,0 +1,78 @@
+# Data expansion: what we have, what to add, and how it improves the model
+
+Four parallel workstreams (November 2026):
+
+| File | What it covers |
+| --- | --- |
+| [01-scan-results.md](01-scan-results.md) | Re-running the open-data collectors: what downloaded, what is usable |
+| [02-new-sources.md](02-new-sources.md) | 23 transaction datasets and 14 secondary-signal sources, ranked |
+| [03-model-strategy-public.md](03-model-strategy-public.md) | How more data improves the estimates, and how to prove it |
+| [04-audit-and-integration.md](04-audit-and-integration.md) | Data-quality audit, licences, and a design for one clean panel format |
+
+Raw and processed data never enter this repository. It stays under `research/data-collection/data/`, which is git-ignored.
+
+## Where we stand
+
+- **Collected locally:** 579 MB, covering 35 open sources (793k rows) plus Olist, UCI Online Retail II and the Dominick's files.
+- **Usable for elasticity** (each unit's own price series, with matching quantity):
+  - Dominick's personal care and orange juice
+  - UCI Online Retail II
+  - Indonesian pharmacy data
+  - Polish milk, coffee and sugar
+  - About 1.3k Olist products
+  - A handful of classic econometrics panels
+- **Not usable as demand data:** FAOSTAT (supply side), BLS (prices only), and the discrete-choice sets.
+
+## The three biggest findings
+
+1. **The biggest gain is better Square fields, not more outside data.** A shop with under eight weeks of history barely moves the estimate on its own data. Two fixes help most:
+   - Sending the posted price, discounts, category, stock-outs and unit cost, rather than average revenue per unit.
+   - Adding calendar controls.
+
+   In simulation, using average revenue per unit pulls a true elasticity of −1.50 to about −0.92.
+2. **Some numbers we had planned to reuse are biased.**
+   - **UCI wholesale:** the old headline (−1.9) mostly reflects bulk-discount pricing, not demand.
+   - **Dominick's personal care:** these elasticities roughly halve once promotions are controlled for.
+
+   Neither can become a prior until it is re-estimated with the right controls.
+3. **Outside panels are almost all grocery; Square sellers are mostly cafes, restaurants and services.**
+   - **Grocery-like items:** panel data can give a category prior.
+   - **Everything else:** pooling across pilot shops is the realistic path.
+
+   No public dataset of real US cafe sales with price changes exists.
+
+## Licences decide what can be used in the product
+
+- **Usable for cited coefficients only, never redistributed:** public-domain, CC0 and CC BY data, for example Iowa Liquor Sales, USDA ERS and BLS.
+- **Kept local and out of product priors until permission is confirmed:**
+  - Kilts Dominick's: "academic research purposes only".
+  - Olist: non-commercial.
+  - Nielsen/IRI: academic only.
+
+## Recommended order of work
+
+1. **Test bench first.**
+   - A known-truth simulation study (ADEMP design).
+   - "Thin-slice" tests: cut eight-week windows from long panels and score them against the full history.
+
+   This is what proves any later change helps.
+2. **Fix the collector's limits on historical data.** It currently rejects:
+   - data older than two years
+   - prices under $0.10
+   - rows with no region
+
+   It also drops store as a key, which would lose about 98% of the Dominick's rows. Add these fields to the schema: unit cost, promo, discount, store, period length, licence and upstream source.
+3. **Re-estimate the panels with promotion and store controls.** Then publish per-category priors with a licence tag and extra variance for the gap between supermarkets and small shops.
+4. **Add the best new sources:**
+   - **dunnhumby Breakfast at the Frat:** base vs shelf price, plus display and feature flags.
+   - **Iowa Liquor Sales:** CC0, real small US stores.
+   - **Andreyeva 2010 and USDA ERS:** published food elasticities, used as priors.
+   - **French bakery and coffee-vending POS data:** benchmark sets shaped like a single shop's export.
+   - **M5 (Walmart):** a large US panel with weekly price changes.
+5. **Later:** partial pooling across pilot shops once there are about 10 US shops per industry.
+
+## Open items
+
+- **Kilts licence:** waiting on the Kilts Center's answer about Dominick's (in-product use).
+- **Need an account or sign-up:** Kaggle (API key), E-FooD (sign-up form), the remaining 24 Dominick's categories (deferred after a stalled download).
+- **Unverified:** some Kaggle licences and three meta-analysis averages that were quoted from memory, all marked in [02-new-sources.md](02-new-sources.md).
