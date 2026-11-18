@@ -9,7 +9,7 @@
 [**Try the interactive showcase**](https://meridian-pep.vercel.app/showcase) ·
 [How it works](#how-it-works) · [Architecture](ARCHITECTURE.md) · [Run locally](#run-locally)
 
-[![The Meridian showcase: if you change a price, what happens to sales?](docs/assets/showcase-hero.png)](https://meridian-pep.vercel.app/showcase)
+[![The Meridian showcase: flight prices change every day, why are corner-shop prices stuck?](docs/assets/showcase-hero.png)](https://meridian-pep.vercel.app/showcase)
 
 > [!NOTE]
 > Meridian is a student project and is not affiliated with Google's open-source marketing-mix library of the same name.
