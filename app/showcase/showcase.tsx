@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { ReactionBar } from '@/app/dashboard/reaction'
+import { DEMO_TRUE_ELASTICITY } from '@/lib/demo'
 import { BrandLink, focusRing } from '@/app/_ui/brand'
 import { Icon, type IconName } from '@/app/_ui/icons'
 import { Reveal } from '@/app/_landing/reveal'
@@ -319,6 +320,20 @@ function ProductPicker({ s, value, onChange, label }: { s: Sample; value: string
 // ---------------------------------------------------------------------------------------------
 // 3. Explore the sample
 
+/** The sample was generated from a known true value, so the estimate can be checked against it. */
+export function TruthCheck({ name, lo, hi }: { name: string; lo: number; hi: number }) {
+  const truth = DEMO_TRUE_ELASTICITY[name]
+  if (truth === undefined) return null
+  const inside = truth >= lo && truth <= hi
+  return (
+    <p className="mt-3 rounded-2xl border border-dashed border-stone-300 p-3 text-sm leading-relaxed text-stone-700">
+      <span className="font-semibold text-stone-900">Answer key:</span> this made-up product was generated with a true
+      elasticity of <span className="font-mono">{fmtNum(truth, 1)}</span>.{' '}
+      {inside ? 'It falls inside the 95% range, so the model found it.' : 'It falls outside the 95% range here.'}
+    </p>
+  )
+}
+
 function EstimateCard({ p }: { p: ProductInfo }) {
   const e = p.estimate
   const v = verdictFor(e)
@@ -339,6 +354,7 @@ function EstimateCard({ p }: { p: ProductInfo }) {
           <ReactionBar point={e.elasticity} lo={e.ci_low} hi={e.ci_high} name={p.name} />
           <p className="mt-4 text-sm leading-relaxed text-stone-800">{SHOWCASE.tryPriceHelp.elasticityLine(e.elasticity)}</p>
           <p className="mt-2 text-sm leading-relaxed text-stone-700">{SHOWCASE.howSureHelp.intervalMeaning(e.ci_low, e.ci_high)}</p>
+          <TruthCheck name={p.name} lo={e.ci_low} hi={e.ci_high} />
         </>
       ) : (
         <>

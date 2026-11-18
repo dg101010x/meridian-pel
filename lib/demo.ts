@@ -44,6 +44,14 @@ const PRODUCTS: Product[] = [
   },
 ]
 
+/**
+ * The true elasticity each sample product was generated from. Published so anyone can check the estimator
+ * against a known answer. One seeded sample under friendly conditions, not proof it works on real shops.
+ */
+export const DEMO_TRUE_ELASTICITY: Readonly<Record<string, number>> = Object.fromEntries(
+  PRODUCTS.map((p) => [p.name, p.elasticity]),
+)
+
 function mulberry32(seed: number) {
   let a = seed
   return () => {
