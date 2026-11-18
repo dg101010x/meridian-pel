@@ -10,5 +10,5 @@ Earlier, exploratory work that is not part of the running app. Nothing here is i
   summaries. It targets an inference endpoint that has since been retired; the app now uses the model named in
   `lib/ai/huggingface.ts`.
 
-The first version of the app, a FastAPI demo, is preserved at the git tag
-[`legacy-fastapi-demo`](https://github.com/dg101010x/price-elasticity-predictor/tree/legacy-fastapi-demo).
+The first version of the app, a FastAPI demo, is preserved in the history at commit
+[`280c7e9`](https://github.com/dg101010x/price-elasticity-predictor/tree/280c7e9cd8af5cb9ce3ecc7c4d3d90a252578d55/legacy).
