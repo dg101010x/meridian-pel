@@ -4,12 +4,12 @@
 
 [![CI](https://github.com/dg101010x/price-elasticity-predictor/actions/workflows/ci.yml/badge.svg)](https://github.com/dg101010x/price-elasticity-predictor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Live demo](https://img.shields.io/badge/demo-try%20the%20showcase-ea580c)](https://price-elasticity-predictor-git-showcase-dg101010xs-projects.vercel.app/showcase)
+[![Live demo](https://img.shields.io/badge/demo-try%20the%20showcase-ea580c)](https://meridian-pep.vercel.app/showcase)
 
-[**Try the interactive showcase**](https://price-elasticity-predictor-git-showcase-dg101010xs-projects.vercel.app/showcase) ·
+[**Try the interactive showcase**](https://meridian-pep.vercel.app/showcase) ·
 [How it works](#how-it-works) · [Architecture](ARCHITECTURE.md) · [Run locally](#run-locally)
 
-[![The Meridian showcase: if you change a price, what happens to sales?](docs/assets/showcase-hero.png)](https://price-elasticity-predictor-git-showcase-dg101010xs-projects.vercel.app/showcase)
+[![The Meridian showcase: if you change a price, what happens to sales?](docs/assets/showcase-hero.png)](https://meridian-pep.vercel.app/showcase)
 
 > [!NOTE]
 > Meridian is a student project and is not affiliated with Google's open-source marketing-mix library of the same name.
