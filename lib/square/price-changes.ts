@@ -13,6 +13,8 @@ import { getValidAccessToken, logEvent, type Connection } from './server-db'
 const MAX_STEP = 0.25
 /** A proposal stuck in 'approved' this long (a crashed request) may be tried again. */
 const STALE_MS = 5 * 60 * 1000
+/** Ideas older than this are not applied: sales may have moved since. Sync again for fresh ideas. */
+const RESULT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
 export type ApproveOutcome =
   | { ok: true; status: 'applied'; product: string; fromCents: number; toCents: number; currency: string; already: boolean }
@@ -22,6 +24,7 @@ export type ApproveRefusal =
   | 'confirm_needed'
   | 'not_active'
   | 'no_result'
+  | 'result_too_old'
   | 'idea_not_found'
   | 'not_a_price_change'
   | 'below_floor'
@@ -35,6 +38,7 @@ export const REFUSAL_TEXT: Record<ApproveRefusal, string> = {
   confirm_needed: 'Confirm that Meridian may change prices in Square.',
   not_active: 'This connection needs attention before prices can change. Reconnect it and try again.',
   no_result: 'Sync your sales first so there is an idea to approve.',
+  result_too_old: 'These ideas are more than a week old. Sync now for fresh ones, then approve.',
   idea_not_found: 'This idea is out of date. Refresh the page to see the latest ideas.',
   not_a_price_change: 'This idea does not change the price, so there is nothing to send to Square.',
   below_floor: 'This price would sit below your price floor, so Meridian will not set it.',
@@ -49,7 +53,7 @@ export const REFUSAL_TEXT: Record<ApproveRefusal, string> = {
   price_changed_in_square: 'The price in Square changed since your last sync. Sync again, then approve.',
 }
 
-type ResultRow = { id: string; payload: Record<string, unknown> | null }
+type ResultRow = { id: string; computed_at: string; payload: Record<string, unknown> | null }
 type CatalogRow = { item_id: string; price_cents: number | string | null; currency: string | null }
 type ProposalRow = { id: string; status: string; approved_at: string | null; current_cents: number; proposed_cents: number; product_name: string }
 
@@ -83,13 +87,15 @@ export async function approvePriceChange(
 
   const { data: results, error: resErr } = await db
     .from('sq_results')
-    .select('id, payload')
+    .select('id, computed_at, payload')
     .eq('connection_id', connection.id)
     .order('computed_at', { ascending: false })
     .limit(1)
   if (resErr) fail('loading the latest result', resErr)
   const result = ((results ?? []) as ResultRow[])[0]
   if (!result?.payload) return { ok: false, reason: 'no_result' }
+  const age = now.getTime() - new Date(result.computed_at).getTime()
+  if (!Number.isFinite(age) || age > RESULT_MAX_AGE_MS) return { ok: false, reason: 'result_too_old' }
 
   const idea = findIdea(result.payload, input.recId)
   if (!idea) return { ok: false, reason: 'idea_not_found' }
