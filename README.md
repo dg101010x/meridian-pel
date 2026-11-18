@@ -1,60 +1,95 @@
-# Meridian
+# Meridian: price-elasticity insights for small shops
 
-A business-insights app for small sellers: upload sales and stock CSVs, get a measured price
-elasticity per product, a 30-day demand forecast, stock warnings, and a short plain-language summary.
+**Measures how a shop's customers react to its prices, says how sure it is, and refuses to guess when the data is thin.**
 
-The earlier FastAPI demo lives in `legacy/`.
+[![CI](https://github.com/dg101010x/price-elasticity-predictor/actions/workflows/ci.yml/badge.svg)](https://github.com/dg101010x/price-elasticity-predictor/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/demo-try%20the%20showcase-ea580c)](https://price-elasticity-predictor-git-showcase-dg101010xs-projects.vercel.app/showcase)
 
-## How a number gets on screen
+[**Try the interactive showcase**](https://price-elasticity-predictor-git-showcase-dg101010xs-projects.vercel.app/showcase) ·
+[How it works](#how-it-works) · [Architecture](ARCHITECTURE.md) · [Run locally](#run-locally)
 
-1. **Upload** (`app/dashboard/workspace.tsx`): the CSV is parsed in the browser, columns are guessed and
-   confirmed by the owner, rows are validated (`lib/data/intake.ts`). Rejected rows are counted by reason.
-2. **Compute** (`app/api/uploads/route.ts`): rows are re-checked on the server, then
-   - `lib/stats/elasticity.ts`: per-product log-log slope with robust standard errors, plus a pooled within-product estimate clustered by product. Products whose price barely moved are reported as "not enough data", not given a number.
-   - `lib/stats/forecast.ts`: recent level plus a damped trend, with a range from past week-to-week misses.
-   - `lib/stats/inventory.ts`: days of cover from the last 28 days of sales, reorder points, overstock.
-   - When `LAEE_ENGINE_URL` and `LAEE_API_KEY` are set, the product-day rows (no names, addresses or
-     coordinates) also go to the private LAEE engine, whose estimate is shown beside the in-app one. An engine
-     failure is logged and the upload still succeeds with the in-app numbers.
-   - `lib/verdict.ts` turns each product's range into one of three plain verdicts: hold, try a small rise, or run a price test.
-     A fitted slope never becomes advice on its own: if fewer than three price changes lasted three weeks (`lib/stats/price-history.ts`),
-     the verdict is "run a price test". Under each card, the price history shows which changes counted and how many are still needed.
-     `lib/demo.ts` builds a made-up shop so the dashboard can be explored before uploading; nothing about it is stored.
-3. **Summarise** (`lib/insights/data.ts`): a language model may only restate the computed facts. Every number
-   in its reply must appear in those facts or the reply is discarded for fixed wording. The profile-only
-   guidance (`lib/insights/initial.ts`) works the same way and is labelled "not measured".
+[![The Meridian showcase: if you change a price, what happens to sales?](docs/assets/showcase-hero.png)](https://price-elasticity-predictor-git-showcase-dg101010xs-projects.vercel.app/showcase)
 
-A new upload of a kind (sales or stock) replaces the previous one, so results never mix overlapping exports.
+> [!NOTE]
+> Meridian is a student project and is not affiliated with Google's open-source marketing-mix library of the same name.
 
-## Run
+## The problem
 
-```
-cp .env.example .env.local   # fill in Supabase and (optionally) Hugging Face keys
+A corner shop owner who raises the price of bread wants to know one thing: will they sell less, and by how much?
+Big retailers answer that with pricing teams and controlled experiments. Small shops guess. Meridian reads the
+sales a shop already has and turns them into a measured answer, with an honest range around it.
+
+## What it does
+
+- **Measures price elasticity per product:** how strongly sales move when a price moves, as one number with a likely range.
+- **Says when it can't tell.** Products whose price barely changed, or only moved during promotions, get "not enough data", not a made-up number.
+- **Turns a range into plain advice:** hold, try a small rise, or run a price test. Advice needs enough lasting price changes to back it.
+- **Forecasts the next 30 days** of demand and flags stock that will run short or sit too long.
+- **Explains itself in plain English.** A language model may only restate numbers the statistics produced; anything else is thrown out for fixed wording.
+- **Connects to Square** (optional): imports item-level sales, and changes a price in Square only after the owner approves that specific change.
+
+## How it works
+
+![Try a price: drag a slider and see likely units and money taken in, as ranges](docs/assets/showcase-try-a-price.png)
+
+1. **Clean the data.** Sales are merged to one row per product per day. Bad dates and impossible values are rejected, not guessed.
+2. **Find real price changes.** A change counts only if it lasted. Short promotions are not treated as regular price changes.
+3. **Measure the reaction.** For each product, fit how log units sold move with log price. The slope is the elasticity.
+4. **Check how sure we are.** Every estimate comes with a range. If there are too few days, prices or changes, the product gets no number.
+5. **Apply guardrails.** Price floors when costs are known, small steps, and no advice outside prices the shop has actually charged.
+6. **Recommend, and let the owner decide.** Nothing changes without the owner's approval.
+
+<details>
+<summary>The math, in one formula</summary>
+
+For each product, Meridian fits
+
+$$\ln(\text{units}_t) = a + \varepsilon \cdot \ln(\text{price}_t) + \text{noise}_t$$
+
+$\varepsilon$ is the price elasticity. At $\varepsilon = -1.5$, a 10% price rise means roughly 15% fewer units sold.
+Between 0 and −1, a rise brings in more money; beyond −1, it brings in less. The range comes from robust standard errors.
+
+</details>
+
+## Two estimators, and what each one does
+
+| | In-browser / in-app estimator (this repo) | LAEE engine (private) |
+| --- | --- | --- |
+| Where it runs | `/showcase` in your browser; the app's server routes | Python functions in the same Vercel project, fetched at build time |
+| Method | Per-product log-log regression with robust standard errors and a pooled estimate | Fixed-effects count model with clustered uncertainty, before-and-after studies of each lasting price change, a 1 to 7 evidence grade, research benchmarks kept separate from the shop's own data |
+| Promotions | Not counted as price changes, but not removed from the fit | Optional promotion and discount columns |
+| Source | Open, in `lib/stats/` | Private; described at contract level in [ARCHITECTURE.md](ARCHITECTURE.md) |
+
+Both are observational: they read past sales, not a controlled experiment. The app shows the two reads side by side
+and never swaps one for the other.
+
+## Tech stack
+
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth, row-level security) ·
+Python on Vercel Functions · Vitest · Hugging Face inference for wording only.
+
+## Run locally
+
+```bash
+cp .env.example .env.local   # fill in your Supabase keys
 npm install
-npm run dev
+npm run dev                  # http://localhost:3000, showcase at /showcase
 npm test
 ```
 
-Apply `supabase/migrations/` to your project first. Tenant isolation is row-level security through
-`business_members`; computed results and AI insights are written by the server, either with the service role or, without one,
-as rows signed with `RESULTS_SIGNING_KEY` and checked by `public.store_signed_result` under the user's own token.
-
-## The estimation engine
-
-The estimation engine lives in a private repository and is never committed here. At build time
-`scripts/fetch-engine.mjs` downloads the commit named in `engine.version` into `engine/` (git-ignored) using a
-read-only token, `ENGINE_REPO_TOKEN`, set in the Vercel project. `api/v1/*.py` are thin HTTP entry points that call
-into it, served by this same project: `/api/v1/health`, `/api/v1/selftest`, `/api/v1/estimate`, `/api/v1/ingest`
-and `/api/v1/recommend`. Without the token the app still builds and those routes answer 503 "engine not installed".
-To move to a newer engine, put its full commit hash in `engine.version`.
-
-Environment variables: `ENGINE_REPO_TOKEN` (build only), `LAEE_API_KEY` (bearer key the app sends),
-`LAEE_ENGINE_URL` (this project's own address), `RESULTS_SIGNING_KEY`.
+Apply `supabase/migrations/` to your Supabase project first. The showcase needs no keys at all. Without the private
+engine, the app still runs and shows its own estimates; the engine routes answer `503 engine_not_installed`.
 
 ## Limits
 
-- Elasticities describe how this business's sales moved when its prices moved. Promotions, holidays and
-  competitors are not separated out, and the dashboard says so.
-- Up to 25,000 product-days per upload (after merging repeat product-days).
-- The model is `meta-llama/Llama-3.1-8B-Instruct` through the Hugging Face router (`lib/ai/huggingface.ts`).
-  `test_hf_models.py` is the older three-model comparison against the retired inference endpoint.
+- Results describe how this shop's sales moved when its prices moved. They are not a randomized experiment, so
+  seasonality, competitors and stock-outs can still play a part. That is why every number carries a range and an
+  evidence check.
+- Up to 25,000 product-days per upload.
+- The showcase data is made up for demonstration.
+
+## License
+
+The code in this repository is [MIT licensed](LICENSE). The LAEE estimation engine is proprietary and is not
+included in this repository.

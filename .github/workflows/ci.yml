@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main, showcase]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # Placeholders so pages that create a Supabase client can prerender. No real keys are used in CI.
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx next typegen   # generates the route types (e.g. LayoutProps) that tsc needs
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npx next build
