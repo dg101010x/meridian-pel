@@ -15,6 +15,8 @@ export default function AuthCallbackPage() {
     const hash = new URLSearchParams(window.location.hash.slice(1))
     const providerError = query.get('error_description') ?? hash.get('error_description')
     if (providerError) {
+      // The URL is only readable in the browser, so this has to run after mount.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setError(providerError.replace(/\+/g, ' '))
       return
     }

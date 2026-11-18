@@ -24,6 +24,8 @@ export function Reveal({
     ) {
       return
     }
+    // Arm the animation only after mount: the server render must stay visible without JavaScript.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setArmed(true)
     const io = new IntersectionObserver(
       ([entry]) => {
