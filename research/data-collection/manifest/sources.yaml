@@ -69,14 +69,50 @@ sources:
   - id: C2
     blocking: false
     note: Elasticities roughly halve once promotions are controlled.
-  - id: C3
-    blocking: true
-    note: Loader collapses stores, drops PROFIT and zero-MOVE rows.
   - id: relative_weeks
     blocking: false
     note: WEEK is relative; week 1 begins 1989-09-14.
+  - id: C3
+    blocking: true
+    note: Chain-level collapse; superseded by dominicks_store_movement. Kept for comparison.
   prior_eligible: false
   prior_reason: 'Class C: Kilts terms are academic research only; awaiting Kilts reply on in-product use.'
+- source_id: dominicks_store_movement
+  title: Dominick's personal care, store x UPC x week (canonical panel)
+  upstream_dataset: dominicks
+  url: https://www.chicagobooth.edu/research/kilts/research-data/dominicks
+  retrieved_at: '2026-11-19T22:49:05Z'
+  files:
+  - path: panel/source_id=dominicks_store_movement
+    sha256: b77086e7f9312f98029bfe168b110c60ee150718d6d55cb9824be492932e48b1
+    rows: 27893201
+  loader: src.sources.dominicks_store:main
+  loader_sha: 935ef0d22530
+  licence_spdx: LicenseRef-Kilts-Dominicks
+  licence_url: https://www.chicagobooth.edu/research/kilts/research-data/dominicks
+  attribution: James M. Kilts Center for Marketing, University of Chicago Booth School of Business.
+  commercial_use: 'no'
+  redistribution_class: C
+  relation: demand
+  unit_of_observation: UPC x store x week (93 stores)
+  granularity: weekly
+  date_range: week 1-399 (1989-09-14 onward)
+  geography: US-IL (Chicago)
+  currency: USD
+  promo_observed: true
+  cost_observed: true
+  known_issues:
+  - id: C2
+    blocking: false
+    note: Promotions inflate naive fits; fit with promo_flag.
+  - id: zero_price_carried
+    blocking: false
+    note: Kilts records PRICE = 0 on zero-sales weeks; price carried forward and marked price_imputed.
+  - id: negative_margin
+    blocking: false
+    note: About 0.5% of sold rows have PROFIT < 0 (loss leaders).
+  prior_eligible: false
+  prior_reason: 'Class C: Kilts terms are academic research only. Local research fits only, never priors.'
 - source_id: bayesm_orange_juice
   title: Dominick's orange juice (bayesm orangeJuice$yx)
   upstream_dataset: dominicks
@@ -87,7 +123,7 @@ sources:
     sha256: f93c9f4a7dbd82b20e00f289a9c827182464f33f711307af08701d1b712cc8aa
     rows: 106139
   loader: src.open_data:download_bayesm_marketing
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=bayesm
   attribution: Rossi, P. bayesm (CRAN); upstream Kilts Center Dominick's data.
@@ -121,7 +157,7 @@ sources:
     sha256: 748d3b274c8e0d59389f4efbb0f6fc76cab92b7e59de1f239638ff639a8ab884
     rows: 338
   loader: src.open_data:download_bayesm_marketing
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=bayesm
   attribution: Rossi, P. bayesm (CRAN); upstream Kilts Center Dominick's data.
@@ -151,7 +187,7 @@ sources:
     sha256: 14098eb2f628ed03a7f42e4ddfe904cf96ad2b393772f5c115bb61d654cf3ace
     rows: 5555
   loader: src.open_data:download_bayesm_marketing
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=bayesm
   attribution: Rossi, P. bayesm (CRAN).
@@ -405,7 +441,7 @@ sources:
     sha256: 1a8590628afd0f0ffc425eb2e46dc07c0467fb46eba55153e63c257193fe6d47
     rows: 15768
   loader: src.open_data:download_eia_electricity
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: LicenseRef-US-Public-Domain
   licence_url: https://www.eia.gov/about/copyrights_reuse.php
   attribution: U.S. Energy Information Administration.
@@ -435,7 +471,7 @@ sources:
     sha256: 7f029fd44283c4062c6cdf257f48bfb0f7100d5404addcafe97f02bdf443bc89
     rows: 213671
   loader: src.open_data:download_bls_average_prices
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: LicenseRef-US-Public-Domain
   licence_url: https://www.bls.gov/opub/copyright-information.htm
   attribution: U.S. Bureau of Labor Statistics.
@@ -462,7 +498,7 @@ sources:
     sha256: dbfc0c006999781523e61605bbdbe4dd8f53ad0d8da8de7ab568932ac89042cd
     rows: 149938
   loader: src.open_data:download_faostat_commodity_panel
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: CC-BY-4.0
   licence_url: https://www.fao.org/contact-us/terms/db-terms-of-use/en/
   attribution: FAO. FAOSTAT.
@@ -523,7 +559,7 @@ sources:
     sha256: 5f81380e70ef6ce85ee41e52061bb544a064e1b351ccce45f6573a76431d9b5e
     rows: 83
   loader: src.open_data:download_bayesm_marketing
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: null
   attribution: Rossi, P. bayesm (CRAN).
@@ -553,7 +589,7 @@ sources:
     sha256: 58e7cf38db15cf70ec5bcfcaf6647e9fb6b92452e27133173c1f49e374469efe
     rows: 516
   loader: src.open_data:download_bayesm_marketing
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: null
   attribution: Rossi, P. bayesm (CRAN).
@@ -580,7 +616,7 @@ sources:
     sha256: e471e1f5f1ce00b79c5378381cc639baace5f5d5d3048880159033036916a86f
     rows: 2218
   loader: src.open_data:download_bayesm_marketing
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: null
   attribution: Rossi, P. bayesm (CRAN).
@@ -607,7 +643,7 @@ sources:
     sha256: 733d0a57acccc98275315dc6077280950cb04b73668fe7c83863f3808880d5d2
     rows: 1380
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -637,7 +673,7 @@ sources:
     sha256: d6ead0575dd6f8388d138e19c60abe8503ab9bc2748462059a4d16f42b8f0322
     rows: 96
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=AER
   attribution: R package AER, via Rdatasets.
@@ -670,7 +706,7 @@ sources:
     sha256: bea9bac69b3dd8d0d79cbe0a418a20247d39df30f16a01e087f0cac033931f1e
     rows: 528
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -703,7 +739,7 @@ sources:
     sha256: f31fd38eea54436c843c955fed3c3276f18397dd0f0593337357b0f1591b023b
     rows: 180
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=AER
   attribution: R package AER, via Rdatasets.
@@ -733,7 +769,7 @@ sources:
     sha256: 28ff9e38387237109b2e985a93fb979c87b874e355dfce43be052ab72f94e8c4
     rows: 4596
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=wooldridge
   attribution: R package wooldridge, via Rdatasets.
@@ -763,7 +799,7 @@ sources:
     sha256: f2f811292d8271b371bcbc29207ad6fe44530d5b7d41f87bcacba90496639287
     rows: 49574
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=gt
   attribution: R package gt, via Rdatasets.
@@ -796,7 +832,7 @@ sources:
     sha256: 74b43e7733decd1d427bd4fd40bd1155cc333246c97106ac2e4b7982a5aea2d3
     rows: 642
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -826,7 +862,7 @@ sources:
     sha256: 62b6581a4576406e21b50f0c2a0d3687cd6cdef3042c1086260db4c4d70c9bb4
     rows: 612
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=AER
   attribution: R package AER, via Rdatasets.
@@ -859,7 +895,7 @@ sources:
     sha256: 882fb25a1425fff7fafb56a99e350da3641793de1f5c3f35370a5748512df48b
     rows: 23972
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -889,7 +925,7 @@ sources:
     sha256: ba4df643fd6abbe3752e5f9647333cb9cbbc0bc723d2b5bcf729f695aaf13068
     rows: 2724
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -919,7 +955,7 @@ sources:
     sha256: 85490134f52438809cc61501ae56c6d8f4e05459f1e41a693265c68ead931465
     rows: 13705
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -949,7 +985,7 @@ sources:
     sha256: 13d8b169b98bbf69a9ced39b66be8b9319349634c2089a299ed49e1539bfc89f
     rows: 4956
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -979,7 +1015,7 @@ sources:
     sha256: d9fbd29493e2478ea618471351533839ad613dd0459de13acc940b0c09182651
     rows: 3292
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -1009,7 +1045,7 @@ sources:
     sha256: bb4d3f1dc1426c7d5ea3ce99e4db87d299259d6a872201ae0213e77507e3c9c2
     rows: 2798
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -1039,7 +1075,7 @@ sources:
     sha256: 7ad1df18814388ff71dfb1028168564a455c09699b4c8989cce27cbe64e22098
     rows: 2412
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -1069,7 +1105,7 @@ sources:
     sha256: 830c945c4f951a4a2f90497f39e0e3680cb38b1ea7f4ad420959a3f24505b951
     rows: 6259
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -1099,7 +1135,7 @@ sources:
     sha256: e2f4badcb5af21e4f5d0cd8f08117faff47823ff24b471b13bb68df21d6225e4
     rows: 400
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -1129,7 +1165,7 @@ sources:
     sha256: 0e7164799468299f8dc09b006cf396c43717c3dc71f947f0a32cc6e199895b46
     rows: 53940
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=ggplot2
   attribution: R package ggplot2, via Rdatasets.
@@ -1159,7 +1195,7 @@ sources:
     sha256: ec5c27545f750f3206368cc9b039cf9c7fbc8857552cebdbc54926651d8ad017
     rows: 52608
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=tsibbledata
   attribution: R package tsibbledata, via Rdatasets.
@@ -1189,7 +1225,7 @@ sources:
     sha256: 670a766a632d69ca2866bfceeb165227715e7fd0889405d6c242b90ffe5f69ef
     rows: 64532
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=tsibbledata
   attribution: R package tsibbledata, via Rdatasets.
@@ -1219,7 +1255,7 @@ sources:
     sha256: e044bb1149add67e0d914a6d765adc2fae88f660090e882d9a5ab6df7767775f
     rows: 1182
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -1249,7 +1285,7 @@ sources:
     sha256: 99b132e0ff2c30041dbd75bed681071d74766b691fae7878795bc7b8eca2df8b
     rows: 2929
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -1279,7 +1315,7 @@ sources:
     sha256: 62a2fee02de0ee9035fa363204545750988b8ae3784ec620a57342ef8cb43c47
     rows: 453
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=Ecdat
   attribution: R package Ecdat, via Rdatasets.
@@ -1309,7 +1345,7 @@ sources:
     sha256: b22f1e1fa1c12de85b571a888e03060e3dde8f9c713ba32935e31da9c0e8b357
     rows: 221
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=AER
   attribution: R package AER, via Rdatasets.
@@ -1339,7 +1375,7 @@ sources:
     sha256: 6ce2ff5c0769650bbadb893c71fa789a3a402d305a1981a89b76fac2a9c4b0b1
     rows: 816
   loader: src.open_data:download_rdatasets
-  loader_sha: bd432f2c68d8
+  loader_sha: 53ed89510213
   licence_spdx: GPL-2.0-or-later
   licence_url: https://cran.r-project.org/package=plm
   attribution: R package plm, via Rdatasets.

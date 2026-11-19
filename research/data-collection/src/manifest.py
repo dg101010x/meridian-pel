@@ -79,7 +79,7 @@ def problems(manifest: dict) -> list[str]:
     return out
 
 
-def sha256(path: Path) -> str:
+def _file_sha256(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
@@ -87,7 +87,25 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _parts(path: Path) -> list[Path]:
+    return sorted(path.rglob("*.parquet"))
+
+
+def sha256(path: Path) -> str:
+    """A file's sha256; for a parquet partition directory, a hash over each part's path and hash."""
+    if not path.is_dir():
+        return _file_sha256(path)
+    h = hashlib.sha256()
+    for part in _parts(path):
+        h.update(f"{part.relative_to(path).as_posix()}:{_file_sha256(part)}\n".encode())
+    return h.hexdigest()
+
+
 def count_rows(path: Path) -> int:
+    if path.is_dir():
+        import pyarrow.parquet as pq
+
+        return sum(pq.ParquetFile(p).metadata.num_rows for p in _parts(path))
     import pandas as pd
 
     return sum(len(c) for c in pd.read_csv(path, usecols=[0], chunksize=500_000, low_memory=False))

@@ -11,6 +11,8 @@ Earlier, exploratory work that is not part of the running app. Nothing here is i
   - `python -m src.sources` lists the sources that have a loader; `python -m src.sources fetch <id>` runs one.
   - `python -m src.manifest check` checks the rules and reports local files that changed;
     `python -m src.manifest refresh` re-records hashes and row counts after a fetch.
+  - `src/panel.py` defines the canonical research panel (one row per unit x location x period, written to
+    `data/panel/source_id=<id>/year=<yyyy>/`). New loaders should write through it.
 - `hf_model_comparison.py` is the original comparison of three Hugging Face models for the plain-language
   summaries. It targets an inference endpoint that has since been retired; the app now uses the model named in
   `lib/ai/huggingface.ts`.

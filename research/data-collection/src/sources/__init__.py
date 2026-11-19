@@ -45,6 +45,7 @@ REGISTRY: dict[str, Loader] = dict([
     ("faostat_commodity_panel", Loader("src.open_data:download_faostat_commodity_panel")),
     ("olist", Loader("src.olist:main")),
     ("dominicks_personal_care", Loader("src.dominicks_categories:main")),
+    ("dominicks_store_movement", Loader("src.sources.dominicks_store:main")),
     _bayesm("bayesm_orange_juice", "dominicks_orange_juice.csv"),
     _bayesm("bayesm_store_demographics", "dominicks_store_demographics.csv"),
     _bayesm("bayesm_cheese", "cheese.csv"),

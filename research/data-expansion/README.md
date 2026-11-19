@@ -74,6 +74,7 @@ Raw and processed data never enter this repository. It stays under `research/dat
 ## Progress
 
 - **2026-11-19:** step 1 and 2 of the integration order (04, section 5.6) are done. `research/data-collection/manifest/sources.yaml` covers 52 sources with hashes and row counts, `src/sources/` is the explicit loader registry, and `tests/test_manifest.py` enforces the prior gate (no class C, no non-demand source, no blocking issue).
+- **2026-11-19:** steps 3 and 4 are done. `src/panel.py` is the canonical panel (schema, summed duplicates, within-unit QA flags, year-partitioned parquet). `src/sources/dominicks_store.py` rebuilds Dominick's personal care at store level: 27.9M UPC x store x week rows with unit cost from PROFIT, the SALE code, and zero-sales weeks kept with a carried price. It stays local (class C).
 
 ## Open items
 
