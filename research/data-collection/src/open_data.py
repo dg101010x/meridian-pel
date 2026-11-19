@@ -1,8 +1,8 @@
 """
 Open, no-auth data sources for the price elasticity predictor.
 
-`src/data_loader.py` covers the five sources the project started with. This
-module adds everything else that turned out to be *genuinely* fetchable with a
+The five sources the project started with lived in `src/data_loader.py`, which
+stayed behind in the legacy code (commit 280c7e9). This module holds everything else that turned out to be *genuinely* fetchable with a
 bare `requests.get` -- no account, no API key, no registration form, no Kaggle
 credentials. Each one was probed before being written down here, and the probe
 result is recorded in the docstring of its fetcher.
@@ -38,7 +38,7 @@ Four families, smallest to largest:
 
 Run:
     python -m src.open_data            # fetch everything in this module
-    python -m src.data_loader          # fetch the original five, then these
+    python -m src.sources fetch <id>   # fetch one source by its manifest id
 """
 
 from __future__ import annotations
@@ -265,7 +265,7 @@ RDATASETS: tuple[RDataset, ...] = (
 )
 
 
-def download_rdatasets(force: bool = False) -> list[DatasetSpec]:
+def download_rdatasets(force: bool = False, only: Optional[set] = None) -> list[DatasetSpec]:
     """Fetch the curated Rdatasets list into data/csv/reference/.
 
     Probed: `GET https://vincentarelbundock.github.io/Rdatasets/datasets.csv`
@@ -277,6 +277,8 @@ def download_rdatasets(force: bool = False) -> list[DatasetSpec]:
     import pandas as pd
 
     for ds in RDATASETS:
+        if only is not None and ds.filename not in only:
+            continue
         out = REFERENCE_DIR / ds.filename
         spec = DatasetSpec(
             filename=f"reference/{ds.filename}",
@@ -673,7 +675,7 @@ BAYESM: tuple[BayesmDataset, ...] = (
 )
 
 
-def download_bayesm_marketing(force: bool = False) -> list[DatasetSpec]:
+def download_bayesm_marketing(force: bool = False, only: Optional[set] = None) -> list[DatasetSpec]:
     """Fetch bayesm's marketing datasets and convert .rda -> .csv.
 
     Probed: `raw.githubusercontent.com/cran/bayesm/master/data/*.rda` returns
@@ -691,6 +693,8 @@ def download_bayesm_marketing(force: bool = False) -> list[DatasetSpec]:
     cache: dict[str, dict] = {}
 
     for ds in BAYESM:
+        if only is not None and ds.filename not in only:
+            continue
         out = CSV_DIR / ds.filename
         spec = DatasetSpec(
             filename=ds.filename,

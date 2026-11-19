@@ -71,6 +71,10 @@ Raw and processed data never enter this repository. It stays under `research/dat
    - **M5 (Walmart):** a large US panel with weekly price changes.
 5. **Later:** partial pooling across pilot shops once there are about 10 US shops per industry.
 
+## Progress
+
+- **2026-11-19:** step 1 and 2 of the integration order (04, section 5.6) are done. `research/data-collection/manifest/sources.yaml` covers 52 sources with hashes and row counts, `src/sources/` is the explicit loader registry, and `tests/test_manifest.py` enforces the prior gate (no class C, no non-demand source, no blocking issue).
+
 ## Open items
 
 - **Kilts licence:** waiting on the Kilts Center's answer about Dominick's (in-product use).
