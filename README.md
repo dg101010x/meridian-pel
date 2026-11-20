@@ -4,12 +4,12 @@
 
 [![CI](https://github.com/dg101010x/price-elasticity-predictor/actions/workflows/ci.yml/badge.svg)](https://github.com/dg101010x/price-elasticity-predictor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Live demo](https://img.shields.io/badge/demo-try%20the%20showcase-ea580c)](https://price-elasticity-predictor-git-showcase-dg101010xs-projects.vercel.app/showcase)
+[![Live demo](https://img.shields.io/badge/demo-try%20the%20showcase-ea580c)](https://meridian-pep.vercel.app/showcase)
 
-[**Try the interactive showcase**](https://price-elasticity-predictor-git-showcase-dg101010xs-projects.vercel.app/showcase) ·
+[**Try the interactive showcase**](https://meridian-pep.vercel.app/showcase) ·
 [How it works](#how-it-works) · [Architecture](ARCHITECTURE.md) · [Run locally](#run-locally)
 
-[![The Meridian showcase: if you change a price, what happens to sales?](docs/assets/showcase-hero.png)](https://price-elasticity-predictor-git-showcase-dg101010xs-projects.vercel.app/showcase)
+[![The Meridian showcase: flight prices change every day, why are corner-shop prices stuck?](docs/assets/showcase-hero.png)](https://meridian-pep.vercel.app/showcase)
 
 > [!NOTE]
 > Meridian is a student project and is not affiliated with Google's open-source marketing-mix library of the same name.
@@ -52,6 +52,25 @@ Between 0 and −1, a rise brings in more money; beyond −1, it brings in less.
 
 </details>
 
+## Check it against a known answer
+
+The showcase runs on a made-up corner shop, and every product in it was generated from a true elasticity written
+into [`lib/demo.ts`](lib/demo.ts). So anyone can check whether the estimator finds the planted answer:
+
+| Product | True value | Estimate | 95% range | Result |
+| --- | --- | --- | --- | --- |
+| Bread loaf | −0.50 | −0.64 | −0.96 to −0.32 | Found: the true value is inside the range |
+| Iced coffee | −1.60 | −1.44 | −1.69 to −1.18 | Found: the true value is inside the range |
+| Cooking oil 1L | −1.00 | no number | | Only two prices were ever charged |
+| Rice 2kg | −0.80 | no number | | The price never moved |
+| Phone credit | 0.00 | no number | | Fixed face value |
+| Eggs (tray) | −1.00 | no number | | Price only moved during short promotions |
+
+The four "no number" rows are the estimator refusing to guess, which is the intended behaviour. This is one seeded
+sample under friendly conditions, not proof that it works on real shops. A test
+([`lib/demo-truth.test.ts`](lib/demo-truth.test.ts)) recomputes this table on every CI run and fails if the
+numbers here drift from the code.
+
 ## Two estimators, and what each one does
 
 | | In-browser / in-app estimator (this repo) | LAEE engine (private) |
@@ -68,6 +87,17 @@ and never swaps one for the other.
 
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth, row-level security) ·
 Python on Vercel Functions · Vitest · Hugging Face inference for wording only.
+
+## Project layout
+
+```
+app/          Next.js routes: dashboard, showcase, Square connect, API routes
+lib/          statistics (lib/stats), data intake, engine client, Square integration
+api/v1/       thin Python entry points for the private engine (fetched at build time)
+supabase/     database migrations and row-level security
+research/     earlier exploratory data-collection and model-comparison code, not deployed
+docs/assets/  README images
+```
 
 ## Run locally
 
@@ -88,6 +118,15 @@ engine, the app still runs and shows its own estimates; the engine routes answer
   evidence check.
 - Up to 25,000 product-days per upload.
 - The showcase data is made up for demonstration.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+
+## How this was built
+
+A student project. AI coding assistants (Claude Code) were used for parts of the implementation, tests and
+documentation.
 
 ## License
 

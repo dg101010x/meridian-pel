@@ -6,7 +6,7 @@
 // will look more price-sensitive than it is. Results carry that caveat, and weak fits say so.
 //
 // Pooled: the same regression after removing each product's own average (the within estimator),
-// with standard errors clustered by product, mirroring legacy/src/panel_fit.py.
+// with standard errors clustered by product, mirroring the original Python fit (legacy/src/panel_fit.py, removed after commit 280c7e9).
 
 import type { SalesRow } from '../data/intake'
 import type { EngineResult } from '../engine'

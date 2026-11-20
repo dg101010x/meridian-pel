@@ -3,11 +3,12 @@
 import Link from 'next/link'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { ReactionBar } from '@/app/dashboard/reaction'
+import { DEMO_TRUE_ELASTICITY } from '@/lib/demo'
 import { BrandLink, focusRing } from '@/app/_ui/brand'
 import { Icon, type IconName } from '@/app/_ui/icons'
 import { Reveal } from '@/app/_landing/reveal'
 import { explainHistory } from '@/lib/stats/price-history'
-import { VERDICT_LABEL, verdictFor } from '@/lib/verdict'
+import { TRIAL_STEP_PCT, VERDICT_LABEL, verdictFor } from '@/lib/verdict'
 import { CertaintyChart, RunsTable, SalesChart, TakingsBand } from './charts'
 import { SHOWCASE, type DemoProductName, type Scope } from './content'
 import {
@@ -30,6 +31,9 @@ import {
 
 // Strings the content file does not carry, kept local to the page.
 const LOCAL = {
+  heroSubtitle:
+    'Airlines and hotels tune prices constantly with teams of analysts. A corner shop sets a price once and hopes. Meridian reads the sales a shop already has and works out how its customers react to price, how sure it is, and when the data is too thin to say. Try it below on a sample shop.',
+  heroCta: 'Try a price',
   navCta: 'Join the pilot',
   back: 'Back to Meridian',
   glanceTitle: 'The sample at a glance',
@@ -104,10 +108,10 @@ function Section({ id, className = '', children }: { id: string; className?: str
 
 function Header() {
   const links = [
+    ['#try', 'Try a price'],
     ['#pipeline', 'How it thinks'],
     ['#explore', 'Explore'],
-    ['#try', 'Try a price'],
-    ['#sure', 'How sure'],
+    ['#square', 'Full product'],
     ['#glossary', 'Glossary'],
   ]
   return (
@@ -159,8 +163,16 @@ function Hero({ s }: { s: Sample }) {
             {SHOWCASE.hero.title}
           </h1>
           <p className="rise mt-6 max-w-2xl text-lg leading-relaxed text-stone-600 md:text-xl" style={{ animationDelay: '160ms' }}>
-            {SHOWCASE.hero.subtitle}
+            {LOCAL.heroSubtitle}
           </p>
+          <a
+            href="#try"
+            className={`rise mt-8 inline-flex min-h-12 items-center gap-2 rounded-full bg-stone-900 px-6 font-semibold text-white shadow-lg transition hover:bg-stone-800 ${focusRing}`}
+            style={{ animationDelay: '200ms' }}
+          >
+            {LOCAL.heroCta}
+            <Icon name="arrow-right" className="h-4 w-4" strokeWidth={2.2} />
+          </a>
         </div>
 
         <ul role="list" className="rise mt-10 grid gap-3 md:grid-cols-3" style={{ animationDelay: '240ms' }}>
@@ -319,6 +331,20 @@ function ProductPicker({ s, value, onChange, label }: { s: Sample; value: string
 // ---------------------------------------------------------------------------------------------
 // 3. Explore the sample
 
+/** The sample was generated from a known true value, so the estimate can be checked against it. */
+export function TruthCheck({ name, lo, hi }: { name: string; lo: number; hi: number }) {
+  const truth = DEMO_TRUE_ELASTICITY[name]
+  if (truth === undefined) return null
+  const inside = truth >= lo && truth <= hi
+  return (
+    <p className="mt-3 rounded-2xl border border-dashed border-stone-300 p-3 text-sm leading-relaxed text-stone-700">
+      <span className="font-semibold text-stone-900">Answer key:</span> this made-up product was generated with a true
+      elasticity of <span className="font-mono">{fmtNum(truth, 1)}</span>.{' '}
+      {inside ? 'It falls inside the 95% range, so the model found it.' : 'It falls outside the 95% range here.'}
+    </p>
+  )
+}
+
 function EstimateCard({ p }: { p: ProductInfo }) {
   const e = p.estimate
   const v = verdictFor(e)
@@ -339,6 +365,7 @@ function EstimateCard({ p }: { p: ProductInfo }) {
           <ReactionBar point={e.elasticity} lo={e.ci_low} hi={e.ci_high} name={p.name} />
           <p className="mt-4 text-sm leading-relaxed text-stone-800">{SHOWCASE.tryPriceHelp.elasticityLine(e.elasticity)}</p>
           <p className="mt-2 text-sm leading-relaxed text-stone-700">{SHOWCASE.howSureHelp.intervalMeaning(e.ci_low, e.ci_high)}</p>
+          <TruthCheck name={p.name} lo={e.ci_low} hi={e.ci_high} />
         </>
       ) : (
         <>
@@ -436,7 +463,7 @@ export function TryPrice({ s, product, setProduct }: { s: Sample; product: Produ
 
   return (
     <Section id="try">
-      <SectionHead id="try-title" eyebrow="Play" title={c.title} intro={c.intro} note={c.note} />
+      <SectionHead id="try-title" eyebrow="Try it" title={c.title} intro={c.intro} note={c.note} />
       <ProductPicker s={s} value={product.name} onChange={setProduct} label="Product to price" />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-12">
@@ -767,6 +794,93 @@ function Glossary() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The full product: Meridian inside the shop's own point-of-sale system
+
+const SQUARE = {
+  eyebrow: 'The full product',
+  title: "In a real shop, Meridian lives inside the register",
+  intro:
+    'This page runs on a made-up shop. The full product plugs into the point-of-sale system the shop already uses, starting with Square, so the owner never touches a spreadsheet.',
+  steps: [
+    { icon: 'store', title: 'Connect in one tap', plain: 'The owner signs in with Square and approves access. Nothing to install at the counter, nothing to export.' },
+    { icon: 'refresh', title: 'Sales flow in on their own', plain: 'Every sale rung up at the till arrives item by item and becomes one row per product per day. Discounts are flagged, so a sale does not look like a price change.' },
+    { icon: 'sparkle', title: 'Price ideas, with the evidence', plain: 'The full engine reads the shop’s own customers and suggests raise, hold or test, each with a likely range and how sure it is.' },
+    { icon: 'check', title: 'Approve, and the till updates', plain: 'One tap writes the new price into the Square catalog, so the register charges it on the next sale. Nothing changes without the owner, and every change is logged.' },
+  ] as { icon: IconName; title: string; plain: string }[],
+  better: [
+    ['Real customers, not a sample', 'Ideas come from the shop’s own sales in its own neighbourhood, not a made-up dataset.'],
+    ['Always up to date', 'New sales keep arriving, so the model sharpens as the shop keeps trading.'],
+    ['From idea to price tag in one step', 'The approved price lands on the register directly, with no retyping.'],
+    ['The owner stays in charge', 'Meridian suggests, the owner decides, and any price can be changed back in Square.'],
+  ],
+  footnote: 'Square first. Other point-of-sale systems are planned.',
+}
+
+function SquareProduct({ s }: { s: Sample }) {
+  // Illustrate with a product the model would actually advise raising, by the step it would suggest.
+  const p = s.products.find((x) => x.status === 'measured' && verdictFor(x.estimate).kind === 'try_rise')
+  const from = p ? p.currentPrice : 0
+  const to = p ? Math.round(from * (1 + TRIAL_STEP_PCT / 100)) : 0
+  return (
+    <Section id="square">
+      <SectionHead id="square-title" eyebrow={SQUARE.eyebrow} title={SQUARE.title} intro={SQUARE.intro} />
+      <ol role="list" className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {SQUARE.steps.map((st, i) => (
+          <li key={st.title} className="relative rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-700">
+                <Icon name={st.icon} className="h-5 w-5" />
+              </span>
+              <span className="font-mono text-xs text-stone-500">0{i + 1}</span>
+            </div>
+            <p className="mt-4 font-semibold text-stone-900">{st.title}</p>
+            <p className="mt-1 text-sm leading-relaxed text-stone-600">{st.plain}</p>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-6 grid gap-5 lg:grid-cols-12">
+        <div className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6 lg:col-span-7">
+          <h3 className="font-serif text-2xl text-stone-900">Why the full product does more than this page</h3>
+          <ul role="list" className="mt-4 grid gap-4 sm:grid-cols-2">
+            {SQUARE.better.map(([t, d]) => (
+              <li key={t} className="flex gap-3">
+                <Icon name="check" className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
+                <div>
+                  <p className="font-semibold text-stone-900">{t}</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-stone-600">{d}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-5 text-sm text-stone-500">{SQUARE.footnote}</p>
+        </div>
+
+        {p && (
+          <figure className="lg:col-span-5" aria-label="Example of an approval card in the full product">
+            <div className="rounded-3xl bg-stone-900 p-5 text-white shadow-xl sm:p-6">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-stone-400">Today&apos;s price idea · example</p>
+              <p className="mt-3 font-semibold">{p.name}</p>
+              <p className="mt-1 font-mono text-4xl tabular-nums">
+                {fmtInt(from)} <span className="text-stone-500">→</span> <span className="text-orange-300">{fmtInt(to)}</span>
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-stone-300">
+                {VERDICT_LABEL.try_rise}. The model shows its likely effect on sales and money taken in, with a range, before the owner decides.
+              </p>
+              <div className="mt-5 flex gap-3" aria-hidden="true">
+                <span className="inline-flex min-h-11 items-center rounded-full bg-white px-5 text-sm font-semibold text-stone-900">Approve in Square</span>
+                <span className="inline-flex min-h-11 items-center rounded-full border border-stone-600 px-5 text-sm font-semibold text-stone-200">Skip</span>
+              </div>
+            </div>
+            <figcaption className="mt-2 text-xs text-stone-500">An illustration of the owner&apos;s approval step, using the sample shop&apos;s numbers.</figcaption>
+          </figure>
+        )}
+      </div>
+    </Section>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
 // 8. The full engine, and the call to action
 
 function FullEngine() {
@@ -834,9 +948,10 @@ export function Showcase() {
       <Header />
       <main>
         <Hero s={sample} />
+        {product && <TryPrice s={sample} product={product} setProduct={setName} />}
         <Pipeline s={sample} />
         {product && <Explore s={sample} product={product} setProduct={setName} />}
-        {product && <TryPrice s={sample} product={product} setProduct={setName} />}
+        {product && <SquareProduct s={sample} />}
         <HowSure s={sample} />
         <NoAnswer s={sample} />
         <Glossary />

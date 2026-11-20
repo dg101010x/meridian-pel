@@ -137,7 +137,7 @@ const spreadPct = Math.round(MIN_PRICE_SPREAD * 100)
 export const SHOWCASE: Showcase = {
   hero: {
     eyebrow: 'Economics and statistics, applied to a corner shop',
-    title: 'If you change a price, what happens to sales?',
+    title: 'Flight prices change every day. Why are corner-shop prices stuck?',
     subtitle:
       'This page measures it from a sample shop, live in your browser. It shows the size of the effect, how sure it is, and when the data is too thin to say anything at all.',
     terms: [
