@@ -52,7 +52,28 @@ from typing import Optional
 
 import requests
 
-from .data_loader import CSV_DIR, RAW_DIR, DatasetSpec
+# These three used to come from src/data_loader.py, which was not carried over
+# when this code moved to research/. Defined here with the same values.
+ROOT = Path(__file__).resolve().parent.parent
+CSV_DIR = ROOT / "data" / "csv"
+RAW_DIR = ROOT / "data" / "raw_downloads"
+for _d in (CSV_DIR, RAW_DIR):
+    _d.mkdir(parents=True, exist_ok=True)
+
+
+@dataclass
+class DatasetSpec:
+    filename: str
+    source_url: str
+    description: str
+    data_type: str
+    key_elasticity_columns: str
+    status: str = "not_downloaded"
+    note: str = ""
+    row_count: Optional[int] = None
+    columns: Optional[int] = None
+    date_range: str = ""
+
 
 REFERENCE_DIR = CSV_DIR / "reference"
 REFERENCE_DIR.mkdir(parents=True, exist_ok=True)

@@ -28,7 +28,9 @@ def write(tmp_path, day, name, rows):
 
 
 def run(tmp_path, today=TODAY):
-    return pipeline.run(tmp_path / "raw", tmp_path / "out", FX, today)
+    # Log to the test's temp dir, never the real data/collection.log.
+    return pipeline.run(tmp_path / "raw", tmp_path / "out", FX, today,
+                        log_path=tmp_path / "collection.log")
 
 
 def test_adapters_map_each_source_shape():
