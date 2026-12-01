@@ -7,6 +7,9 @@ the manifest). tests/test_manifest.py checks that this table and the manifest ag
 
     python -m src.sources                  # list registered sources
     python -m src.sources fetch <id> ...   # run the loaders for those sources
+    python -m src.sources new <id>         # scaffold a new loader, registry entry and manifest stub
+
+New loaders fetch through `src/sources/_fetch.py` and write through `src/panel.py`.
 """
 
 from __future__ import annotations
@@ -77,6 +80,8 @@ REGISTRY: dict[str, Loader] = dict([
     _rd("Ecdat", "Mode"),
     _rd("AER", "DutchAdvert"),
     _rd("plm", "Produc"),
+    ("brazil_supermarkets_parana", Loader("src.sources.brazil_supermarkets_parana:main")),
+    # -- new sources are inserted above this line by `python -m src.sources new` --
 ])
 
 
@@ -93,6 +98,22 @@ def fetch(source_id: str, force: bool = False):
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["new"]:
+        import argparse
+
+        from .scaffold import new_source
+
+        p = argparse.ArgumentParser(prog="python -m src.sources new")
+        p.add_argument("source_id")
+        p.add_argument("--title", default="")
+        p.add_argument("--url", default="TODO")
+        a = p.parse_args(argv[1:])
+        path = new_source(a.source_id, a.title, a.url)
+        print(f"created {path.relative_to(path.parents[2])}, registered it, and appended a manifest stub.\n"
+              f"Next: read the licence, fill the TODOs in both files, then\n"
+              f"  python -m src.sources fetch {a.source_id}\n"
+              f"  python -m src.manifest refresh && python -m pytest tests")
+        return 0
     if argv[:1] == ["fetch"]:
         for sid in argv[1:]:
             print(f"fetching {sid} ...")

@@ -1,0 +1,10 @@
+# Research data collection (Python 3.9+). Not used by the web app.
+# python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+numpy==2.0.2
+pandas==2.3.3
+pyarrow==21.0.0
+PyYAML==6.0.3
+requests==2.32.5
+pytest==8.4.2
+# Install only if a loader parses HTML:
+# beautifulsoup4==4.12.3

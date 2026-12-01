@@ -1641,3 +1641,47 @@ sources:
     note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
   prior_eligible: false
   prior_reason: Cross-section. Copied from the earlier clone; loader only in legacy code at 280c7e9.
+- source_id: brazil_supermarkets_parana
+  title: Brazilian supermarkets daily sales (western Parana, top 1,000 products x 2 stores)
+  upstream_dataset: mendeley_48xv8626yv
+  url: https://data.mendeley.com/datasets/48xv8626yv
+  retrieved_at: '2026-12-01T00:20:59Z'
+  files:
+  - path: panel/source_id=brazil_supermarkets_parana
+    sha256: 5399ec333b381ab5177f5e432d63b6f894b93bde844e97754bb15f12b94c29d5
+    rows: 4211818
+  loader: src.sources.brazil_supermarkets_parana:main
+  loader_sha: 814b221d9b6d
+  licence_spdx: CC-BY-4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  attribution: Perin, J., Ortoncelli, A., Marcon, M., Sampaio, L., Beal, F. (2025). A dataset of aggregated daily
+    sales of products in medium-sized supermarkets in western Parana (2019-2024). Mendeley Data, v1. doi:10.17632/48xv8626yv.1
+  commercial_use: 'yes'
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: EAN x store x day (2 stores)
+  granularity: daily
+  date_range: 2019-01-01/2024-12-31
+  geography: BR-PR (western Parana)
+  currency: BRL
+  promo_observed: true
+  cost_observed: true
+  known_issues:
+  - id: dense_calendar
+    blocking: false
+    note: Zero-sales days carry the last price and cost forward; marked price_imputed, promo set to missing. About
+      37% of rows.
+  - id: median_price
+    blocking: false
+    note: UnitValue is the daily median selling price, not a posted shelf price.
+  - id: returns_dropped
+    blocking: false
+    note: 292 net-return rows (Quantity < 0) and 3,356 rows with no positive price dropped.
+  - id: category_code_undocumented
+    blocking: false
+    note: File-name suffix kept as category_raw; meaning not documented.
+  - id: not_yet_fitted
+    blocking: true
+    note: No fit in src/fits.py yet; refit with promo and store controls before any prior use.
+  prior_eligible: false
+  prior_reason: CC BY 4.0 allows commercial use, but no fit has been run yet (not_yet_fitted).
