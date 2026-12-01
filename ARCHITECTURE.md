@@ -50,7 +50,7 @@ flowchart LR
 | Engine client | `lib/engine.ts`, `lib/view.ts` | Sends product-day rows to the engine and parses its reply defensively; malformed optional blocks are dropped, not trusted. |
 | Plain-language summaries | `lib/insights/`, `lib/ai/` | A language model may only restate computed facts. Any number not in those facts gets the reply discarded for fixed wording. |
 | Result storage | `lib/results-store.ts`, `supabase/migrations/` | Server-only writes, either with the service role or as HMAC-signed rows checked by a database function. |
-| Square (optional) | `lib/square/`, `app/api/square/`, `app/connect/` | Off unless enabled. OAuth with encrypted tokens, product-day sales import, and price changes that happen only after the owner approves each one. |
+| Square (optional) | `lib/square/`, `app/api/square/`, `app/connect/` | Off unless enabled. OAuth with encrypted tokens, product-day sales import, and price changes that happen only after the owner approves each one. A signed webhook marks a connection revoked and erases its tokens when the merchant removes the app in Square. |
 | Showcase | `app/showcase/` | An interactive tour of the method on a sample shop, computed in the browser. |
 
 ### Security boundaries
