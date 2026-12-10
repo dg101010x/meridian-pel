@@ -8,6 +8,7 @@ Four parallel workstreams (November 2026):
 | [02-new-sources.md](02-new-sources.md) | 23 transaction datasets and 14 secondary-signal sources, ranked |
 | [03-model-strategy-public.md](03-model-strategy-public.md) | How more data improves the estimates, and how to prove it |
 | [04-audit-and-integration.md](04-audit-and-integration.md) | Data-quality audit, licences, and a design for one clean panel format |
+| [05-fits.md](05-fits.md) | Shared estimator, known-answer tests, and the first retail fits |
 
 Raw and processed data never enter this repository. It stays under `research/data-collection/data/`, which is git-ignored.
 
@@ -70,6 +71,14 @@ Raw and processed data never enter this repository. It stays under `research/dat
    - **French bakery and coffee-vending POS data:** benchmark sets shaped like a single shop's export.
    - **M5 (Walmart):** a large US panel with weekly price changes.
 5. **Later:** partial pooling across pilot shops once there are about 10 US shops per industry.
+
+## Progress
+
+- **2026-11-19:** step 1 and 2 of the integration order (04, section 5.6) are done. `research/data-collection/manifest/sources.yaml` covers 52 sources with hashes and row counts, `src/sources/` is the explicit loader registry, and `tests/test_manifest.py` enforces the prior gate (no class C, no non-demand source, no blocking issue).
+- **2026-11-19:** steps 3 and 4 are done. `src/panel.py` is the canonical panel (schema, summed duplicates, within-unit QA flags, year-partitioned parquet). `src/sources/dominicks_store.py` rebuilds Dominick's personal care at store level: 27.9M UPC x store x week rows with unit cost from PROFIT, the SALE code, and zero-sales weeks kept with a carried price. It stays local (class C).
+- **2026-11-20:** step 5 is done. `src/estimate.py` (fixed effects, OLS/2SLS, clustered SEs) reproduces all four known answers: Porter −0.87, Graddy −0.82, Stock–Watson −1.28, OJ −3.10. `python -m src.fits` writes 17 fits to `fits.parquet`. See [05-fits.md](05-fits.md).
+- **2026-11-30:** groundwork for new sources. `src/sources/_fetch.py` is the shared fetcher, `python -m src.sources new <id>` scaffolds a loader and a manifest stub (class C, blocked until the licence is read), and `data-collection/ADDING_A_SOURCE.md` has the checklist.
+- **2026-12-01:** first new source through that path: `brazil_supermarkets_parana` (Mendeley 48xv8626yv, CC BY 4.0), 4.21M EAN x store x day rows from two supermarkets in Parana, 2019–2024, with price, units, promo and cost. 2.64M rows have sales; the rest are filled days marked `price_imputed`. Not yet fitted, so not prior-eligible.
 
 ## Open items
 

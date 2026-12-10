@@ -92,8 +92,13 @@ def build() -> pd.DataFrame:
     return g
 
 
-if __name__ == "__main__":
+def main() -> pd.DataFrame:
     out = build()
     out.to_csv(OUT, index=False)
     print(f"wrote {OUT} ({len(out):,} rows, {out.product_id.nunique():,} products)")
     print(out[out.project_category != ""].groupby("project_category").agg(rows=("units", "size"), products=("product_id", "nunique")).sort_values("rows"))
+    return out
+
+
+if __name__ == "__main__":
+    main()

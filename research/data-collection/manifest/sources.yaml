@@ -1,0 +1,1687 @@
+# Research data manifest: one entry per source.
+#
+# Hand-maintained fields: everything except files[].sha256, files[].rows, retrieved_at and
+# loader_sha, which `python -m src.manifest refresh` fills from the local data/ folder.
+# Field meanings, the redistribution classes (A/B/C) and the prior gate are described in
+# research/data-expansion/04-audit-and-integration.md, sections 5.2 to 5.5.
+# tests/test_manifest.py enforces the rules (class C and non-demand sources are never prior-eligible).
+version: 1
+sources:
+- source_id: uci_online_retail_ii
+  title: UCI Online Retail II (UK gift wholesaler)
+  upstream_dataset: uci_online_retail_ii
+  url: https://archive.ics.uci.edu/dataset/502/online+retail+ii
+  retrieved_at: '2026-11-18T21:37:38Z'
+  files:
+  - path: csv/scanner_data.csv
+    sha256: 32569a66f3842a82b0d8c4d63b263c5d98a76bde5d1f65c6c01bf457e541d3a9
+    rows: 1067371
+  loader: null
+  loader_sha: null
+  licence_spdx: CC-BY-4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  attribution: Chen, D. (2019). Online Retail II. UCI Machine Learning Repository.
+  commercial_use: 'yes'
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: invoice line (SKU x customer x time)
+  granularity: transaction
+  date_range: 2009-12-01/2011-12-09
+  geography: GB (mostly)
+  currency: GBP
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: C1
+    blocking: true
+    note: Quantity-tier and customer-mix pricing; legacy -1.9 headline is the price schedule.
+  - id: returns
+    blocking: false
+    note: Negative quantities are returns.
+  prior_eligible: false
+  prior_reason: Blocked by C1 until refitted within one customer segment. Copied from the earlier clone; loader
+    only in legacy code at 280c7e9.
+- source_id: dominicks_personal_care
+  title: Dominick's personal care (Kilts movement files)
+  upstream_dataset: dominicks
+  url: https://www.chicagobooth.edu/research/kilts/research-data/dominicks
+  retrieved_at: '2026-11-18T21:38:16Z'
+  files:
+  - path: csv/dominicks_personal_care.csv
+    sha256: cfba4403fddf02e7abf69c0ab372cf6c8cca39d25f157d4203015e45f519bb3e
+    rows: 511461
+  loader: src.dominicks_categories:main
+  loader_sha: 638beee9df3b
+  licence_spdx: LicenseRef-Kilts-Dominicks
+  licence_url: https://www.chicagobooth.edu/research/kilts/research-data/dominicks
+  attribution: James M. Kilts Center for Marketing, University of Chicago Booth School of Business.
+  commercial_use: 'no'
+  redistribution_class: C
+  relation: demand
+  unit_of_observation: UPC x week (chain level, collapsed from store)
+  granularity: weekly
+  date_range: week 1-399 (1989-09-14 onward)
+  geography: US-IL (Chicago)
+  currency: USD
+  promo_observed: true
+  cost_observed: false
+  known_issues:
+  - id: C2
+    blocking: false
+    note: Elasticities roughly halve once promotions are controlled.
+  - id: relative_weeks
+    blocking: false
+    note: WEEK is relative; week 1 begins 1989-09-14.
+  - id: C3
+    blocking: true
+    note: Chain-level collapse; superseded by dominicks_store_movement. Kept for comparison.
+  prior_eligible: false
+  prior_reason: 'Class C: Kilts terms are academic research only; awaiting Kilts reply on in-product use.'
+- source_id: dominicks_store_movement
+  title: Dominick's personal care, store x UPC x week (canonical panel)
+  upstream_dataset: dominicks
+  url: https://www.chicagobooth.edu/research/kilts/research-data/dominicks
+  retrieved_at: '2026-11-19T22:49:05Z'
+  files:
+  - path: panel/source_id=dominicks_store_movement
+    sha256: b77086e7f9312f98029bfe168b110c60ee150718d6d55cb9824be492932e48b1
+    rows: 27893201
+  loader: src.sources.dominicks_store:main
+  loader_sha: 935ef0d22530
+  licence_spdx: LicenseRef-Kilts-Dominicks
+  licence_url: https://www.chicagobooth.edu/research/kilts/research-data/dominicks
+  attribution: James M. Kilts Center for Marketing, University of Chicago Booth School of Business.
+  commercial_use: 'no'
+  redistribution_class: C
+  relation: demand
+  unit_of_observation: UPC x store x week (93 stores)
+  granularity: weekly
+  date_range: week 1-399 (1989-09-14 onward)
+  geography: US-IL (Chicago)
+  currency: USD
+  promo_observed: true
+  cost_observed: true
+  known_issues:
+  - id: C2
+    blocking: false
+    note: Promotions inflate naive fits; fit with promo_flag.
+  - id: zero_price_carried
+    blocking: false
+    note: Kilts records PRICE = 0 on zero-sales weeks; price carried forward and marked price_imputed.
+  - id: negative_margin
+    blocking: false
+    note: About 0.5% of sold rows have PROFIT < 0 (loss leaders).
+  prior_eligible: false
+  prior_reason: 'Class C: Kilts terms are academic research only. Local research fits only, never priors.'
+- source_id: bayesm_orange_juice
+  title: Dominick's orange juice (bayesm orangeJuice$yx)
+  upstream_dataset: dominicks
+  url: https://raw.githubusercontent.com/cran/bayesm/master/data/orangeJuice.rda
+  retrieved_at: '2026-11-18T21:31:56Z'
+  files:
+  - path: csv/dominicks_orange_juice.csv
+    sha256: f93c9f4a7dbd82b20e00f289a9c827182464f33f711307af08701d1b712cc8aa
+    rows: 106139
+  loader: src.open_data:download_bayesm_marketing
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=bayesm
+  attribution: Rossi, P. bayesm (CRAN); upstream Kilts Center Dominick's data.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: store x brand x week (83 stores, 11 brands)
+  granularity: weekly
+  date_range: weeks 40-160
+  geography: US-IL (Chicago)
+  currency: USD
+  promo_observed: true
+  cost_observed: true
+  known_issues:
+  - id: logged_qty
+    blocking: false
+    note: logmove is already log units; price is per ounce.
+  - id: H6
+    blocking: false
+    note: Shares upstream with other Dominick's sources; count once.
+  prior_eligible: true
+  prior_reason: Brand-level retail demand with deal/feat controls; cite Kilts + bayesm. Also a known-answer test
+    (~-3.1).
+- source_id: bayesm_tuna
+  title: Dominick's canned tuna store-weeks (bayesm tuna)
+  upstream_dataset: dominicks
+  url: https://raw.githubusercontent.com/cran/bayesm/master/data/tuna.rda
+  retrieved_at: '2026-11-18T21:31:57Z'
+  files:
+  - path: csv/tuna_store_weeks.csv
+    sha256: 748d3b274c8e0d59389f4efbb0f6fc76cab92b7e59de1f239638ff639a8ab884
+    rows: 338
+  loader: src.open_data:download_bayesm_marketing
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=bayesm
+  attribution: Rossi, P. bayesm (CRAN); upstream Kilts Center Dominick's data.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: chain x week, 7 brands (wide)
+  granularity: weekly
+  date_range: weeks 1-338
+  geography: US-IL (Chicago)
+  currency: USD
+  promo_observed: true
+  cost_observed: false
+  known_issues:
+  - id: wide_format
+    blocking: false
+    note: MOVE1-7 / LPRICE1-7 need melting to long.
+  prior_eligible: true
+  prior_reason: Retail demand with sale flags; cite Kilts + bayesm. Small.
+- source_id: bayesm_cheese
+  title: Kraft cheese retailer-weeks (bayesm cheese)
+  upstream_dataset: bayesm_cheese
+  url: https://raw.githubusercontent.com/cran/bayesm/master/data/cheese.rda
+  retrieved_at: '2026-11-18T21:31:56Z'
+  files:
+  - path: csv/cheese.csv
+    sha256: 14098eb2f628ed03a7f42e4ddfe904cf96ad2b393772f5c115bb61d654cf3ace
+    rows: 5555
+  loader: src.open_data:download_bayesm_marketing
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=bayesm
+  attribution: Rossi, P. bayesm (CRAN).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: retailer x week (88 retailers)
+  granularity: weekly
+  date_range: unknown (weekly)
+  geography: US
+  currency: USD
+  promo_observed: true
+  cost_observed: false
+  known_issues:
+  - id: no_product_id
+    blocking: false
+    note: Display share only; one product line.
+  prior_eligible: true
+  prior_reason: Retail demand with display control; cite bayesm.
+- source_id: olist
+  title: Olist Brazilian e-commerce orders
+  upstream_dataset: olist
+  url: https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
+  retrieved_at: '2026-11-18T21:32:07Z'
+  files:
+  - path: csv/olist_orders_panel.csv
+    sha256: 47b8c9e6858acc01e03a26bc44fca593842ca30f0f6c9c08bc9194cabb557e0d
+    rows: 78940
+  loader: src.olist:main
+  loader_sha: c4479a4d31b7
+  licence_spdx: CC-BY-NC-SA-4.0
+  licence_url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+  attribution: Olist, Brazilian E-Commerce Public Dataset (Kaggle).
+  commercial_use: 'no'
+  redistribution_class: C
+  relation: demand
+  unit_of_observation: product x purchase week
+  granularity: weekly
+  date_range: 2016-08-29/2018-09-03
+  geography: BR
+  currency: BRL
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: M6
+    blocking: false
+    note: product_id spans sellers; 79% of rows have units = 1; nominal BRL.
+  prior_eligible: false
+  prior_reason: 'Class C: non-commercial licence, ShareAlike may reach derived material.'
+- source_id: indonesia_pharmacy
+  title: Mendeley Indonesian pharmacy sales
+  upstream_dataset: indonesia_pharmacy
+  url: null
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/indonesia_pharmacy.csv
+    sha256: 42d6e746385467c992df64ead3b51124a33d419a7d0dcf0c2132607c6d2683ec
+    rows: 399738
+  loader: null
+  loader_sha: null
+  licence_spdx: CC-BY-4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  attribution: Mendeley Data, Indonesian pharmacy transactions (cite record).
+  commercial_use: 'yes'
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: prescription line item (2,043 drug codes)
+  granularity: transaction
+  date_range: 2015-01-01/2015-12-31
+  geography: ID
+  currency: IDR
+  promo_observed: false
+  cost_observed: true
+  known_issues:
+  - id: cost_plus
+    blocking: false
+    note: Price = cost x 1.375, so price moves only with supplier cost.
+  prior_eligible: false
+  prior_reason: Pending a promotion and cost-plus review. Copied from the earlier clone; loader only in legacy code
+    at 280c7e9.
+- source_id: priceindices_milk
+  title: PriceIndices Poland milk, daily
+  upstream_dataset: priceindices_poland
+  url: https://cran.r-project.org/package=PriceIndices
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/poland_milk_daily.csv
+    sha256: 7730d6f9aa0aeea9ec8b2a8b8a9b9f62186acba85baf363a3ede2a2d4ff25837
+    rows: 139600
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-3.0-only
+  licence_url: https://cran.r-project.org/package=PriceIndices
+  attribution: Bialek, J. PriceIndices (CRAN).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: product x outlet x day (106 products, 232 outlets)
+  granularity: daily
+  date_range: 2020-12-01/2022-02-01
+  geography: PL
+  currency: PLN
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: promo_unflagged
+    blocking: false
+    note: Promotions are not flagged.
+  - id: M11
+    blocking: false
+    note: Few clusters; cluster-robust SEs unreliable.
+  prior_eligible: true
+  prior_reason: Retail demand, cite package; the gate drops fits with < 20 clusters. Copied from the earlier clone;
+    loader only in legacy code at 280c7e9.
+- source_id: priceindices_coffee
+  title: PriceIndices Poland coffee
+  upstream_dataset: priceindices_poland
+  url: https://cran.r-project.org/package=PriceIndices
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/poland_coffee.csv
+    sha256: cbef48b291fac121585c716bb7cf9413ea0fc70bc5755957a73d50e29f55e733
+    rows: 42561
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-3.0-only
+  licence_url: https://cran.r-project.org/package=PriceIndices
+  attribution: Bialek, J. PriceIndices (CRAN).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: product x outlet x period (79 products, 20 outlets)
+  granularity: monthly
+  date_range: 2017-12/2020-11
+  geography: PL
+  currency: PLN
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: promo_unflagged
+    blocking: false
+    note: Promotions are not flagged.
+  - id: M11
+    blocking: false
+    note: Few clusters; cluster-robust SEs unreliable.
+  prior_eligible: true
+  prior_reason: Retail demand, cite package; the gate drops fits with < 20 clusters. Copied from the earlier clone;
+    loader only in legacy code at 280c7e9.
+- source_id: priceindices_sugar
+  title: PriceIndices Poland sugar
+  upstream_dataset: priceindices_poland
+  url: https://cran.r-project.org/package=PriceIndices
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/poland_sugar.csv
+    sha256: f5468d25dbf49ed1b928951617246c0cb3a70cee61d0b70e5737db9666100f4d
+    rows: 7666
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-3.0-only
+  licence_url: https://cran.r-project.org/package=PriceIndices
+  attribution: Bialek, J. PriceIndices (CRAN).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: product x outlet x period (11 products, 20 outlets)
+  granularity: monthly
+  date_range: 2017-12/2020-11
+  geography: PL
+  currency: PLN
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: promo_unflagged
+    blocking: false
+    note: Promotions are not flagged.
+  - id: M11
+    blocking: false
+    note: Few clusters; cluster-robust SEs unreliable.
+  prior_eligible: true
+  prior_reason: Retail demand, cite package; the gate drops fits with < 20 clusters. Copied from the earlier clone;
+    loader only in legacy code at 280c7e9.
+- source_id: zenodo_rsm
+  title: Zenodo dataRSM (Poland retail scanner)
+  upstream_dataset: zenodo_rsm
+  url: https://zenodo.org/records/12636070
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/poland_rsm.csv
+    sha256: bd1f2a6b02eb97ed8f656df8f9b29706d938169e75d388ebc0e3a2906396545e
+    rows: 8090
+  loader: null
+  loader_sha: null
+  licence_spdx: CC-BY-4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  attribution: dataRSM, Zenodo record 12636070.
+  commercial_use: 'yes'
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: EAN x retailer x period (138 EANs, 4 retailers)
+  granularity: monthly
+  date_range: 2024-12-21/2026-01-21
+  geography: PL
+  currency: PLN
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: few_outlets
+    blocking: false
+    note: 4 outlets, 13 months.
+  prior_eligible: false
+  prior_reason: Pending a promotion review. Copied from the earlier clone; loader only in legacy code at 280c7e9.
+- source_id: causaldata_avocado
+  title: Hass avocado, California (causaldata)
+  upstream_dataset: causaldata_avocado
+  url: https://cran.r-project.org/package=causaldata
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/avocados_california.csv
+    sha256: b681a0b797c4fcbcfaaa75c1cb70305baede736bce65faca715af910527d8d09
+    rows: 169
+  loader: null
+  loader_sha: null
+  licence_spdx: MIT
+  licence_url: null
+  attribution: Huntington-Klein, N. causaldata; upstream Hass Avocado Board.
+  commercial_use: 'yes'
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: week (California aggregate)
+  granularity: weekly
+  date_range: 169 weeks
+  geography: US-CA
+  currency: USD
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: one_series
+    blocking: false
+    note: Single aggregate series; serial correlation.
+  prior_eligible: true
+  prior_reason: Retail demand, permissive licence; one series so low weight. Copied from the earlier clone; loader
+    only in legacy code at 280c7e9.
+- source_id: eia_electricity
+  title: EIA state electricity price and sales
+  upstream_dataset: eia_electricity
+  url: https://www.eia.gov/electricity/data/state/
+  retrieved_at: '2026-11-18T21:31:47Z'
+  files:
+  - path: csv/eia_electricity_panel.csv
+    sha256: 1a8590628afd0f0ffc425eb2e46dc07c0467fb46eba55153e63c257193fe6d47
+    rows: 15768
+  loader: src.open_data:download_eia_electricity
+  loader_sha: 53ed89510213
+  licence_spdx: LicenseRef-US-Public-Domain
+  licence_url: https://www.eia.gov/about/copyrights_reuse.php
+  attribution: U.S. Energy Information Administration.
+  commercial_use: 'yes'
+  redistribution_class: A
+  relation: demand
+  unit_of_observation: state x sector x year
+  granularity: annual
+  date_range: 1990/2020
+  geography: US
+  currency: USD
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: M7
+    blocking: false
+    note: Filter to Total Electric Industry and drop US before fitting.
+  prior_eligible: false
+  prior_reason: Not a retail category. Known-answer test for the estimator, not a retail prior.
+- source_id: bls_average_prices
+  title: BLS average price data
+  upstream_dataset: bls_average_prices
+  url: https://download.bls.gov/pub/time.series/ap/
+  retrieved_at: '2026-11-18T21:31:49Z'
+  files:
+  - path: csv/bls_average_prices.csv
+    sha256: 7f029fd44283c4062c6cdf257f48bfb0f7100d5404addcafe97f02bdf443bc89
+    rows: 213671
+  loader: src.open_data:download_bls_average_prices
+  loader_sha: 53ed89510213
+  licence_spdx: LicenseRef-US-Public-Domain
+  licence_url: https://www.bls.gov/opub/copyright-information.htm
+  attribution: U.S. Bureau of Labor Statistics.
+  commercial_use: 'yes'
+  redistribution_class: A
+  relation: price_only
+  unit_of_observation: item x area x month
+  granularity: monthly
+  date_range: 1995/2026
+  geography: US
+  currency: USD
+  promo_observed: false
+  cost_observed: false
+  known_issues: []
+  prior_eligible: false
+  prior_reason: No quantity; deflator and cross-check only.
+- source_id: faostat_commodity_panel
+  title: FAOSTAT producer price x production
+  upstream_dataset: faostat_commodity_panel
+  url: https://www.fao.org/faostat/en/#data
+  retrieved_at: '2026-11-18T21:31:54Z'
+  files:
+  - path: csv/faostat_commodity_panel.csv
+    sha256: dbfc0c006999781523e61605bbdbe4dd8f53ad0d8da8de7ab568932ac89042cd
+    rows: 149938
+  loader: src.open_data:download_faostat_commodity_panel
+  loader_sha: 53ed89510213
+  licence_spdx: CC-BY-4.0
+  licence_url: https://www.fao.org/contact-us/terms/db-terms-of-use/en/
+  attribution: FAO. FAOSTAT.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: supply
+  unit_of_observation: country x commodity x year
+  granularity: annual
+  date_range: 1991/2024
+  geography: world
+  currency: USD
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: M9
+    blocking: true
+    note: Producer price vs production is a supply relation.
+  - id: licence_check
+    blocking: false
+    note: Confirm current FAO terms (previously CC BY-NC-SA 3.0 IGO).
+  prior_eligible: false
+  prior_reason: Supply relation, not demand.
+- source_id: usda_ers_elasticities
+  title: USDA ERS commodity and food elasticities
+  upstream_dataset: usda_ers_elasticities
+  url: https://www.ers.usda.gov/data-products/commodity-and-food-elasticities/
+  retrieved_at: '2026-11-18T21:38:02Z'
+  files:
+  - path: csv/usda_elasticities.csv
+    sha256: 308b9a0442c7fcf2254e0e1c9d40a616726690f8743bb96aaf510183f69d8237
+    rows: 14173
+  loader: null
+  loader_sha: null
+  licence_spdx: LicenseRef-US-Public-Domain
+  licence_url: null
+  attribution: USDA Economic Research Service.
+  commercial_use: 'yes'
+  redistribution_class: A
+  relation: estimate
+  unit_of_observation: published estimate
+  granularity: n/a
+  date_range: various
+  geography: world
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues: []
+  prior_eligible: true
+  prior_reason: Literature evidence stream for pooling (5.5 step 3), not a panel. Copied from the earlier clone;
+    loader only in legacy code at 280c7e9.
+- source_id: bayesm_store_demographics
+  title: Dominick's store demographics (bayesm)
+  upstream_dataset: dominicks
+  url: https://raw.githubusercontent.com/cran/bayesm/master/data/orangeJuice.rda
+  retrieved_at: '2026-11-18T21:31:56Z'
+  files:
+  - path: csv/dominicks_store_demographics.csv
+    sha256: 5f81380e70ef6ce85ee41e52061bb544a064e1b351ccce45f6573a76431d9b5e
+    rows: 83
+  loader: src.open_data:download_bayesm_marketing
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: Rossi, P. bayesm (CRAN).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: covariate
+  unit_of_observation: store
+  granularity: n/a
+  date_range: n/a
+  geography: US-IL (Chicago)
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues: []
+  prior_eligible: false
+  prior_reason: Covariates for bayesm_orange_juice.
+- source_id: bayesm_margarine
+  title: Margarine purchase occasions (bayesm)
+  upstream_dataset: bayesm_margarine
+  url: https://raw.githubusercontent.com/cran/bayesm/master/data/margarine.rda
+  retrieved_at: '2026-11-18T21:31:57Z'
+  files:
+  - path: csv/margarine_choice_price.csv
+    sha256: f00ff6b32c14793a0a6fc972a142d9aa6d665d708371a1ee5e7aa0730eddf304
+    rows: 4470
+  - path: csv/margarine_demographics.csv
+    sha256: 58e7cf38db15cf70ec5bcfcaf6647e9fb6b92452e27133173c1f49e374469efe
+    rows: 516
+  loader: src.open_data:download_bayesm_marketing
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: Rossi, P. bayesm (CRAN).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: household purchase occasion
+  granularity: occasion
+  date_range: n/a
+  geography: US
+  currency: USD
+  promo_observed: false
+  cost_observed: false
+  known_issues: []
+  prior_eligible: false
+  prior_reason: Discrete choice; needs a logit, not a log-log fit.
+- source_id: bayesm_scotch
+  title: Scotch brand choice (bayesm)
+  upstream_dataset: bayesm_scotch
+  url: https://raw.githubusercontent.com/cran/bayesm/master/data/Scotch.rda
+  retrieved_at: '2026-11-18T21:31:57Z'
+  files:
+  - path: csv/scotch_brand_choice.csv
+    sha256: e471e1f5f1ce00b79c5378381cc639baace5f5d5d3048880159033036916a86f
+    rows: 2218
+  loader: src.open_data:download_bayesm_marketing
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: Rossi, P. bayesm (CRAN).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: household
+  granularity: annual
+  date_range: n/a
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues: []
+  prior_eligible: false
+  prior_reason: Brand indicators only; no price.
+- source_id: rdatasets_ecdat_cigar
+  title: Ecdat::Cigar (Rdatasets mirror)
+  upstream_dataset: us_state_cigarettes
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Cigar.csv
+  retrieved_at: '2026-11-18T21:31:40Z'
+  files:
+  - path: csv/reference/ecdat_cigar.csv
+    sha256: 733d0a57acccc98275315dc6077280950cb04b73668fe7c83863f3808880d5d2
+    rows: 1380
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: state x year
+  granularity: annual
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Known-answer test for the estimator, not a retail prior.
+- source_id: rdatasets_aer_cigarettessw
+  title: AER::CigarettesSW (Rdatasets mirror)
+  upstream_dataset: us_state_cigarettes
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/AER/CigarettesSW.csv
+  retrieved_at: '2026-11-18T21:31:40Z'
+  files:
+  - path: csv/reference/aer_cigarettessw.csv
+    sha256: d6ead0575dd6f8388d138e19c60abe8503ab9bc2748462059a4d16f42b8f0322
+    rows: 96
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=AER
+  attribution: R package AER, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: state x year
+  granularity: annual
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  - id: H6
+    blocking: false
+    note: Overlaps Cigar and Cigarette.
+  prior_eligible: false
+  prior_reason: Stock-Watson IV ~-1.2. Known-answer test for the estimator, not a retail prior.
+- source_id: rdatasets_ecdat_cigarette
+  title: Ecdat::Cigarette (Rdatasets mirror)
+  upstream_dataset: us_state_cigarettes
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Cigarette.csv
+  retrieved_at: '2026-11-18T21:31:40Z'
+  files:
+  - path: csv/reference/ecdat_cigarette.csv
+    sha256: bea9bac69b3dd8d0d79cbe0a418a20247d39df30f16a01e087f0cac033931f1e
+    rows: 528
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: state x year
+  granularity: annual
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  - id: H6
+    blocking: false
+    note: Overlaps Cigar and CigarettesSW.
+  prior_eligible: false
+  prior_reason: Known-answer test for the estimator, not a retail prior.
+- source_id: rdatasets_aer_journals
+  title: AER::Journals (Rdatasets mirror)
+  upstream_dataset: rdatasets_aer_journals
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/AER/Journals.csv
+  retrieved_at: '2026-11-18T21:31:40Z'
+  files:
+  - path: csv/reference/aer_journals.csv
+    sha256: f31fd38eea54436c843c955fed3c3276f18397dd0f0593337357b0f1591b023b
+    rows: 180
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=AER
+  attribution: R package AER, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: journal
+  granularity: cross-section
+  date_range: see package docs
+  geography: world
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Cross-section only.
+- source_id: rdatasets_wooldridge_airfare
+  title: wooldridge::airfare (Rdatasets mirror)
+  upstream_dataset: rdatasets_wooldridge_airfare
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/wooldridge/airfare.csv
+  retrieved_at: '2026-11-18T21:31:41Z'
+  files:
+  - path: csv/reference/wooldridge_airfare.csv
+    sha256: 28ff9e38387237109b2e985a93fb979c87b874e355dfce43be052ab72f94e8c4
+    rows: 4596
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=wooldridge
+  attribution: R package wooldridge, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: route x year
+  granularity: annual
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Known-answer test for the estimator, not a retail prior.
+- source_id: rdatasets_gt_pizzaplace
+  title: gt::pizzaplace (Rdatasets mirror)
+  upstream_dataset: rdatasets_gt_pizzaplace
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/gt/pizzaplace.csv
+  retrieved_at: '2026-11-18T21:31:41Z'
+  files:
+  - path: csv/reference/gt_pizzaplace.csv
+    sha256: f2f811292d8271b371bcbc29207ad6fe44530d5b7d41f87bcacba90496639287
+    rows: 49574
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=gt
+  attribution: R package gt, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: order line
+  granularity: transaction
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  - id: M8
+    blocking: true
+    note: Each name x size has one price all year.
+  prior_eligible: false
+  prior_reason: No within-unit price variation (M8).
+- source_id: rdatasets_ecdat_orange
+  title: Ecdat::Orange (Rdatasets mirror)
+  upstream_dataset: fcoj_weather
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Orange.csv
+  retrieved_at: '2026-11-18T21:31:41Z'
+  files:
+  - path: csv/reference/ecdat_orange.csv
+    sha256: 74b43e7733decd1d427bd4fd40bd1155cc333246c97106ac2e4b7982a5aea2d3
+    rows: 642
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: price_only
+  unit_of_observation: week
+  granularity: weekly
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: No quantity.
+- source_id: rdatasets_aer_frozenjuice
+  title: AER::FrozenJuice (Rdatasets mirror)
+  upstream_dataset: fcoj_weather
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/AER/FrozenJuice.csv
+  retrieved_at: '2026-11-18T21:31:41Z'
+  files:
+  - path: csv/reference/aer_frozenjuice.csv
+    sha256: 62b6581a4576406e21b50f0c2a0d3687cd6cdef3042c1086260db4c4d70c9bb4
+    rows: 612
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=AER
+  attribution: R package AER, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: price_only
+  unit_of_observation: month
+  granularity: monthly
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  - id: H6
+    blocking: false
+    note: Same series as Ecdat::Orange.
+  prior_eligible: false
+  prior_reason: No quantity.
+- source_id: rdatasets_ecdat_budgetfood
+  title: Ecdat::BudgetFood (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_budgetfood
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/BudgetFood.csv
+  retrieved_at: '2026-11-18T21:31:42Z'
+  files:
+  - path: csv/reference/ecdat_budgetfood.csv
+    sha256: 882fb25a1425fff7fafb56a99e350da3641793de1f5c3f35370a5748512df48b
+    rows: 23972
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: other
+  unit_of_observation: household
+  granularity: cross-section
+  date_range: see package docs
+  geography: ES
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Budget shares (income).
+- source_id: rdatasets_ecdat_tobacco
+  title: Ecdat::Tobacco (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_tobacco
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Tobacco.csv
+  retrieved_at: '2026-11-18T21:31:42Z'
+  files:
+  - path: csv/reference/ecdat_tobacco.csv
+    sha256: ba4df643fd6abbe3752e5f9647333cb9cbbc0bc723d2b5bcf729f695aaf13068
+    rows: 2724
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: other
+  unit_of_observation: household
+  granularity: cross-section
+  date_range: see package docs
+  geography: BE
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Budget shares (income).
+- source_id: rdatasets_ecdat_tuna
+  title: Ecdat::Tuna (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_tuna
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Tuna.csv
+  retrieved_at: '2026-11-18T21:31:42Z'
+  files:
+  - path: csv/reference/ecdat_tuna.csv
+    sha256: 85490134f52438809cc61501ae56c6d8f4e05459f1e41a693265c68ead931465
+    rows: 13705
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: purchase occasion
+  granularity: occasion
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Discrete choice.
+- source_id: rdatasets_ecdat_ketchup
+  title: Ecdat::Ketchup (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_ketchup
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Ketchup.csv
+  retrieved_at: '2026-11-18T21:31:42Z'
+  files:
+  - path: csv/reference/ecdat_ketchup.csv
+    sha256: 13d8b169b98bbf69a9ced39b66be8b9319349634c2089a299ed49e1539bfc89f
+    rows: 4956
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: purchase occasion
+  granularity: occasion
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Discrete choice.
+- source_id: rdatasets_ecdat_cracker
+  title: Ecdat::Cracker (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_cracker
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Cracker.csv
+  retrieved_at: '2026-11-18T21:31:43Z'
+  files:
+  - path: csv/reference/ecdat_cracker.csv
+    sha256: d9fbd29493e2478ea618471351533839ad613dd0459de13acc940b0c09182651
+    rows: 3292
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: purchase occasion
+  granularity: occasion
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Discrete choice.
+- source_id: rdatasets_ecdat_catsup
+  title: Ecdat::Catsup (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_catsup
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Catsup.csv
+  retrieved_at: '2026-11-18T21:31:43Z'
+  files:
+  - path: csv/reference/ecdat_catsup.csv
+    sha256: bb4d3f1dc1426c7d5ea3ce99e4db87d299259d6a872201ae0213e77507e3c9c2
+    rows: 2798
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: purchase occasion
+  granularity: occasion
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Discrete choice.
+- source_id: rdatasets_ecdat_yogurt
+  title: Ecdat::Yogurt (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_yogurt
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Yogurt.csv
+  retrieved_at: '2026-11-18T21:31:43Z'
+  files:
+  - path: csv/reference/ecdat_yogurt.csv
+    sha256: 7ad1df18814388ff71dfb1028168564a455c09699b4c8989cce27cbe64e22098
+    rows: 2412
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: purchase occasion
+  granularity: occasion
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Discrete choice.
+- source_id: rdatasets_ecdat_computers
+  title: Ecdat::Computers (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_computers
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Computers.csv
+  retrieved_at: '2026-11-18T21:31:43Z'
+  files:
+  - path: csv/reference/ecdat_computers.csv
+    sha256: 830c945c4f951a4a2f90497f39e0e3680cb38b1ea7f4ad420959a3f24505b951
+    rows: 6259
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: other
+  unit_of_observation: model
+  granularity: cross-section
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Hedonic.
+- source_id: rdatasets_ecdat_clothing
+  title: Ecdat::Clothing (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_clothing
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Clothing.csv
+  retrieved_at: '2026-11-18T21:31:43Z'
+  files:
+  - path: csv/reference/ecdat_clothing.csv
+    sha256: e2f4badcb5af21e4f5d0cd8f08117faff47823ff24b471b13bb68df21d6225e4
+    rows: 400
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: other
+  unit_of_observation: store
+  granularity: cross-section
+  date_range: see package docs
+  geography: NL
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: No own-price.
+- source_id: rdatasets_ggplot2_diamonds
+  title: ggplot2::diamonds (Rdatasets mirror)
+  upstream_dataset: rdatasets_ggplot2_diamonds
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/ggplot2/diamonds.csv
+  retrieved_at: '2026-11-18T21:31:44Z'
+  files:
+  - path: csv/reference/ggplot2_diamonds.csv
+    sha256: 0e7164799468299f8dc09b006cf396c43717c3dc71f947f0a32cc6e199895b46
+    rows: 53940
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=ggplot2
+  attribution: R package ggplot2, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: other
+  unit_of_observation: stone
+  granularity: cross-section
+  date_range: see package docs
+  geography: world
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Hedonic.
+- source_id: rdatasets_tsibbledata_vic_elec
+  title: tsibbledata::vic_elec (Rdatasets mirror)
+  upstream_dataset: rdatasets_tsibbledata_vic_elec
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/tsibbledata/vic_elec.csv
+  retrieved_at: '2026-11-18T21:31:45Z'
+  files:
+  - path: csv/reference/tsibbledata_vic_elec.csv
+    sha256: ec5c27545f750f3206368cc9b039cf9c7fbc8857552cebdbc54926651d8ad017
+    rows: 52608
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=tsibbledata
+  attribution: R package tsibbledata, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: other
+  unit_of_observation: half-hour
+  granularity: half-hourly
+  date_range: see package docs
+  geography: AU
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Load only, no price.
+- source_id: rdatasets_tsibbledata_aus_retail
+  title: tsibbledata::aus_retail (Rdatasets mirror)
+  upstream_dataset: rdatasets_tsibbledata_aus_retail
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/tsibbledata/aus_retail.csv
+  retrieved_at: '2026-11-18T21:31:45Z'
+  files:
+  - path: csv/reference/tsibbledata_aus_retail.csv
+    sha256: 670a766a632d69ca2866bfceeb165227715e7fd0889405d6c242b90ffe5f69ef
+    rows: 64532
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=tsibbledata
+  attribution: R package tsibbledata, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: other
+  unit_of_observation: state x industry x month
+  granularity: monthly
+  date_range: see package docs
+  geography: AU
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Turnover only.
+- source_id: rdatasets_ecdat_fishing
+  title: Ecdat::Fishing (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_fishing
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Fishing.csv
+  retrieved_at: '2026-11-18T21:31:45Z'
+  files:
+  - path: csv/reference/ecdat_fishing.csv
+    sha256: e044bb1149add67e0d914a6d765adc2fae88f660090e882d9a5ab6df7767775f
+    rows: 1182
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: individual
+  granularity: cross-section
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Mode choice.
+- source_id: rdatasets_ecdat_train
+  title: Ecdat::Train (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_train
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Train.csv
+  retrieved_at: '2026-11-18T21:31:46Z'
+  files:
+  - path: csv/reference/ecdat_train.csv
+    sha256: 99b132e0ff2c30041dbd75bed681071d74766b691fae7878795bc7b8eca2df8b
+    rows: 2929
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: stated-choice occasion
+  granularity: occasion
+  date_range: see package docs
+  geography: NL
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Stated choice.
+- source_id: rdatasets_ecdat_mode
+  title: Ecdat::Mode (Rdatasets mirror)
+  upstream_dataset: rdatasets_ecdat_mode
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/Ecdat/Mode.csv
+  retrieved_at: '2026-11-18T21:31:46Z'
+  files:
+  - path: csv/reference/ecdat_mode.csv
+    sha256: 62a2fee02de0ee9035fa363204545750988b8ae3784ec620a57342ef8cb43c47
+    rows: 453
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=Ecdat
+  attribution: R package Ecdat, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: choice
+  unit_of_observation: individual
+  granularity: cross-section
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Mode choice.
+- source_id: rdatasets_aer_dutchadvert
+  title: AER::DutchAdvert (Rdatasets mirror)
+  upstream_dataset: rdatasets_aer_dutchadvert
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/AER/DutchAdvert.csv
+  retrieved_at: '2026-11-18T21:31:46Z'
+  files:
+  - path: csv/reference/aer_dutchadvert.csv
+    sha256: b22f1e1fa1c12de85b571a888e03060e3dde8f9c713ba32935e31da9c0e8b357
+    rows: 221
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=AER
+  attribution: R package AER, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: other
+  unit_of_observation: month
+  granularity: monthly
+  date_range: see package docs
+  geography: NL
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: No price or quantity.
+- source_id: rdatasets_plm_produc
+  title: plm::Produc (Rdatasets mirror)
+  upstream_dataset: rdatasets_plm_produc
+  url: https://vincentarelbundock.github.io/Rdatasets/csv/plm/Produc.csv
+  retrieved_at: '2026-11-18T21:31:46Z'
+  files:
+  - path: csv/reference/plm_produc.csv
+    sha256: 6ce2ff5c0769650bbadb893c71fa789a3a402d305a1981a89b76fac2a9c4b0b1
+    rows: 816
+  loader: src.open_data:download_rdatasets
+  loader_sha: 53ed89510213
+  licence_spdx: GPL-2.0-or-later
+  licence_url: https://cran.r-project.org/package=plm
+  attribution: R package plm, via Rdatasets.
+  commercial_use: unclear
+  redistribution_class: B
+  relation: other
+  unit_of_observation: state x year
+  granularity: annual
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: No price or quantity.
+- source_id: aer_oecdgas
+  title: AER::OECDGas gasoline demand
+  upstream_dataset: aer_oecdgas
+  url: null
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/gasoline_oecd.csv
+    sha256: 0255312333014df9d3921c0318706f3d7bb7508cd210929915277545963ef651
+    rows: 342
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: R package data (AER / Ecdat / wooldridge).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: country x year
+  granularity: see package docs
+  date_range: see package docs
+  geography: OECD
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Known-answer test for the estimator, not a retail prior. Copied from the earlier clone; loader only
+    in legacy code at 280c7e9.
+- source_id: aer_naturalgas
+  title: AER::NaturalGas
+  upstream_dataset: aer_naturalgas
+  url: null
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/natural_gas_states.csv
+    sha256: 80eff5bf08b194db101a697e0711a44cbfc4f228cc55aa389810cea06eae99dc
+    rows: 138
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: R package data (AER / Ecdat / wooldridge).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: state x year
+  granularity: see package docs
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Known-answer test for the estimator, not a retail prior. Classical SEs on 6 states (M11). Copied
+    from the earlier clone; loader only in legacy code at 280c7e9.
+- source_id: aer_usgasg
+  title: AER::USGasG US gasoline market
+  upstream_dataset: aer_usgasg
+  url: null
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/us_gasoline_market.csv
+    sha256: 5dc49d1ae38c2bdca55c5c0db4adea6ce97656b60759a3578137e742a6d5f447
+    rows: 36
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: R package data (AER / Ecdat / wooldridge).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: year
+  granularity: see package docs
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Known-answer test for the estimator, not a retail prior. Copied from the earlier clone; loader only
+    in legacy code at 280c7e9.
+- source_id: ecdat_icecream
+  title: Ecdat::Icecream
+  upstream_dataset: ecdat_icecream
+  url: null
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/ice_cream.csv
+    sha256: c168be33bb3aaebe2250af0bf69e49684ed310570cb2cb9a10a67fbcda0fadec
+    rows: 30
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: R package data (AER / Ecdat / wooldridge).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: 4-week period
+  granularity: see package docs
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Known-answer test for the estimator, not a retail prior. Copied from the earlier clone; loader only
+    in legacy code at 280c7e9.
+- source_id: aer_cartelstability
+  title: AER::CartelStability (Porter rail)
+  upstream_dataset: aer_cartelstability
+  url: null
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/rail_freight_cartel.csv
+    sha256: 78ea08acb984e05a7053465e1b93a34849979ef1bfe4eb30d571b5b0e679c21e
+    rows: 328
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: R package data (AER / Ecdat / wooldridge).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: week
+  granularity: see package docs
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Porter IV ~-0.87. Known-answer test for the estimator, not a retail prior. Copied from the earlier
+    clone; loader only in legacy code at 280c7e9.
+- source_id: aer_recreationdemand
+  title: AER::RecreationDemand
+  upstream_dataset: aer_recreationdemand
+  url: null
+  retrieved_at: '2026-11-18T21:37:57Z'
+  files:
+  - path: csv/collected/recreation_trips.csv
+    sha256: 70221d3289485d262b5f1078d14bc8d4bc8f0a9fac6eece5485c97bb57efa6da
+    rows: 659
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: R package data (AER / Ecdat / wooldridge).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: individual
+  granularity: see package docs
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Count of trips, cross-section. Copied from the earlier clone; loader only in legacy code at 280c7e9.
+- source_id: wooldridge_fish
+  title: wooldridge::fish (Fulton fish market)
+  upstream_dataset: wooldridge_fish
+  url: null
+  retrieved_at: '2026-11-18T21:38:02Z'
+  files:
+  - path: csv/fish_prices.csv
+    sha256: 9db84b43f49080cb3657421614d2a8d9d5da4496a11eee44848039adb344f76d
+    rows: 97
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: R package data (AER / Ecdat / wooldridge).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: day
+  granularity: see package docs
+  date_range: see package docs
+  geography: US-NY
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Graddy IV ~-0.8 to -1.1. Known-answer test for the estimator, not a retail prior. Copied from the
+    earlier clone; loader only in legacy code at 280c7e9.
+- source_id: wooldridge_smoke
+  title: wooldridge::smoke
+  upstream_dataset: wooldridge_smoke
+  url: null
+  retrieved_at: '2026-11-18T21:38:02Z'
+  files:
+  - path: csv/smoking_prices.csv
+    sha256: 6c91ea5675b08f05ce831364cf40734882e28bb6b6a4fbb14cc46cfd8e2823f0
+    rows: 807
+  loader: null
+  loader_sha: null
+  licence_spdx: GPL-2.0-or-later
+  licence_url: null
+  attribution: R package data (AER / Ecdat / wooldridge).
+  commercial_use: unclear
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: individual
+  granularity: see package docs
+  date_range: see package docs
+  geography: US
+  currency: null
+  promo_observed: false
+  cost_observed: false
+  known_issues:
+  - id: gpl_vendoring
+    blocking: false
+    note: R package data (GPL); do not vendor CSVs. Cite package and upstream.
+  prior_eligible: false
+  prior_reason: Cross-section. Copied from the earlier clone; loader only in legacy code at 280c7e9.
+- source_id: brazil_supermarkets_parana
+  title: Brazilian supermarkets daily sales (western Parana, top 1,000 products x 2 stores)
+  upstream_dataset: mendeley_48xv8626yv
+  url: https://data.mendeley.com/datasets/48xv8626yv
+  retrieved_at: '2026-12-01T00:20:59Z'
+  files:
+  - path: panel/source_id=brazil_supermarkets_parana
+    sha256: 5399ec333b381ab5177f5e432d63b6f894b93bde844e97754bb15f12b94c29d5
+    rows: 4211818
+  loader: src.sources.brazil_supermarkets_parana:main
+  loader_sha: 814b221d9b6d
+  licence_spdx: CC-BY-4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  attribution: Perin, J., Ortoncelli, A., Marcon, M., Sampaio, L., Beal, F. (2025). A dataset of aggregated daily
+    sales of products in medium-sized supermarkets in western Parana (2019-2024). Mendeley Data, v1. doi:10.17632/48xv8626yv.1
+  commercial_use: 'yes'
+  redistribution_class: B
+  relation: demand
+  unit_of_observation: EAN x store x day (2 stores)
+  granularity: daily
+  date_range: 2019-01-01/2024-12-31
+  geography: BR-PR (western Parana)
+  currency: BRL
+  promo_observed: true
+  cost_observed: true
+  known_issues:
+  - id: dense_calendar
+    blocking: false
+    note: Zero-sales days carry the last price and cost forward; marked price_imputed, promo set to missing. About
+      37% of rows.
+  - id: median_price
+    blocking: false
+    note: UnitValue is the daily median selling price, not a posted shelf price.
+  - id: returns_dropped
+    blocking: false
+    note: 292 net-return rows (Quantity < 0) and 3,356 rows with no positive price dropped.
+  - id: category_code_undocumented
+    blocking: false
+    note: File-name suffix kept as category_raw; meaning not documented.
+  - id: not_yet_fitted
+    blocking: true
+    note: No fit in src/fits.py yet; refit with promo and store controls before any prior use.
+  prior_eligible: false
+  prior_reason: CC BY 4.0 allows commercial use, but no fit has been run yet (not_yet_fitted).
